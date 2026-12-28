@@ -1,5 +1,6 @@
-/// Full-viewport WebGL2 viscous fluid blood island (`entry: "fluid"`).
-/// Renders 2-pass ping-pong FBO wake advection + glossy specular liquid blood at 60/120fps.
+/// Hero-scoped WebGL2 crimson fluid island (`entry: "fluid"`).
+/// Updates `--scroll-hero` (0..1) so the Hero typography & fluid dissolve smoothly into matte obsidian on scroll,
+/// and pauses GPU rendering once scrolled past the Hero to save battery and guarantee zero bleed.
 namespace pf_app
 
 priv const FL_REQ_RAF: u32 = 1u32
@@ -42,11 +43,9 @@ pub struct FluidState {
     pub pulse_e: f32
     pub persona: f32
     pub target_persona: f32
-    pub intensity: f32
 }
 
-pub fn fluid_new(init: str) -> FluidState {
-    let inten: f32 = if init == "subdued" { 0.72f32 } else { 1.0f32 }
+pub fn fluid_new(_init: str) -> FluidState {
     FluidState {
         inited: false,
         ping: false,
@@ -66,10 +65,9 @@ pub fn fluid_new(init: str) -> FluidState {
         prev_ptr_y: 0.5f32,
         pulse_x: 0.5f32,
         pulse_y: 0.5f32,
-        pulse_e: 0.85f32,
+        pulse_e: 0.7f32,
         persona: 0.0f32,
         target_persona: 0.0f32,
-        intensity: inten,
     }
 }
 
@@ -85,6 +83,7 @@ pub fn fluid_init(mut s: FluidState, mut cmds: web.Cmds<FluidMsg>) {
 
 pub fn fluid_draw(_s: FluidState, mut v: web.View<FluidMsg>) {
     v.div { v =>
+        v.id("pf-fluid-layer")
         v.class("pf-fluid-layer")
         v.aria_hidden()
         v.canvas { v =>
@@ -106,11 +105,26 @@ priv fn fl_clamp(x: f32, lo: f32, hi: f32) -> f32 {
     if x < lo { lo } else if x > hi { hi } else { x }
 }
 
+priv fn update_scroll_progress(s: FluidState, mut cmds: web.Cmds<FluidMsg>) {
+    let vh = if s.vh > 100.0f32 { s.vh } else { 800.0f32 }
+    let p = fl_clamp(s.scroll_y / (vh * 0.85f32), 0.0f32, 1.0f32)
+    let p_str = fmt_f32_3(p.to_f64())
+    cmds.set_style_sel("#pf-fluid-layer", "--scroll-hero", p_str.clone())
+    cmds.set_style_sel("#pf-fluid-vignette", "--scroll-hero", p_str.clone())
+    cmds.set_style_sel("#pf-hero-root", "--scroll-hero", p_str)
+}
+
 priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<FluidMsg>) {
-    let buf = web.GpuBuf.new()
-    let dpr = fl_clamp(s.dpr, 1.0f32, 2.0f32)
     let vw = if s.vw < 32.0f32 { 1280.0f32 } else { s.vw }
     let vh = if s.vh < 32.0f32 { 720.0f32 } else { s.vh }
+
+    // Skip GPU work once scrolled cleanly past the Hero
+    if s.scroll_y > vh * 1.15f32 && s.inited {
+        return ()
+    }
+
+    let buf = web.GpuBuf.new()
+    let dpr = fl_clamp(s.dpr, 1.0f32, 2.0f32)
     let aspect = vw / vh
 
     if !s.inited {
@@ -124,7 +138,6 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
         s.inited = true
     }
 
-    // Smoothly approach target persona & decay shockwave/scroll momentum
     s.persona = s.persona + (s.target_persona - s.persona) * fl_clamp(dt_s * 4.5f32, 0.0f32, 1.0f32)
     let dx = fl_clamp(s.ptr_x - s.prev_ptr_x, -0.25f32, 0.25f32)
     let dy = fl_clamp(s.ptr_y - s.prev_ptr_y, -0.25f32, 0.25f32)
@@ -135,7 +148,6 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     let dst_fbo = if s.ping { FL_FBO_A } else { FL_FBO_B }
     let dst_tex = if s.ping { FL_TEX_A } else { FL_TEX_B }
 
-    // Pass 1: Ping-pong viscous wake simulation
     buf.bind_fbo(dst_fbo)
     buf.viewport(0u32, 0u32, FL_SIM_SIZE, FL_SIM_SIZE)
     buf.set_blend(web.GPU_BLEND_NONE)
@@ -149,7 +161,6 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     buf.uniform_4fv("u_sim", sim_u)
     buf.draw_fullscreen()
 
-    // Pass 2: Full-viewport glossy blood surface shading
     buf.bind_fbo(0u32)
     buf.resize(vw, vh, dpr)
     buf.set_blend(web.GPU_BLEND_NONE)
@@ -158,7 +169,7 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     let red_f: f32 = if s.reduced { 1.0f32 } else { 0.0f32 }
     let ren_u: [f32; 12] = [
         s.time_s, aspect, s.scroll_y / vh, red_f,
-        s.ptr_x, s.ptr_y, s.persona, s.intensity,
+        s.ptr_x, s.ptr_y, s.persona, 1.0f32,
         vw * dpr, vh * dpr, 0.0f32, 0.0f32,
     ]
     buf.uniform_4fv("u_ren", ren_u)
@@ -188,6 +199,7 @@ pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut
             s.scroll_y = sy
 
             if !s.hidden {
+                update_scroll_progress(s, mut cmds)
                 fluid_render_frame(mut s, dt, mut cmds)
                 if !s.reduced {
                     s.raf_armed = true
@@ -210,6 +222,7 @@ pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut
             s.scroll_vel = fl_clamp((sy - s.last_scroll_y) * 0.015f32, -2.5f32, 2.5f32)
             s.last_scroll_y = sy
             s.scroll_y = sy
+            update_scroll_progress(s, mut cmds)
         }
         .Media(_, reduced) => {
             s.reduced = reduced
@@ -242,22 +255,20 @@ pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut
                     if parts.len() >= 3u64 && parts[2] == "1" {
                         s.pulse_x = s.ptr_x
                         s.pulse_y = s.ptr_y
-                        s.pulse_e = 1.0f32
+                        s.pulse_e = 0.9f32
                     }
                 }
             } else if b.topic == "persona" {
-                if b.data == "engineer" {
-                    s.target_persona = -1.0f32
-                    s.pulse_x = 0.25f32
-                    s.pulse_y = 0.5f32
-                    s.pulse_e = 0.9f32
-                } else if b.data == "visualist" {
+                if b.data == "photographer" {
                     s.target_persona = 1.0f32
-                    s.pulse_x = 0.75f32
+                    s.pulse_x = 0.72f32
                     s.pulse_y = 0.5f32
-                    s.pulse_e = 0.9f32
+                    s.pulse_e = 0.85f32
                 } else {
                     s.target_persona = 0.0f32
+                    s.pulse_x = 0.28f32
+                    s.pulse_y = 0.5f32
+                    s.pulse_e = 0.85f32
                 }
             }
         }

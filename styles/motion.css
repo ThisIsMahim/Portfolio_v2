@@ -1,73 +1,100 @@
-/* Portfolio v2 — Micro-Animations, Keyframes & Reduced Motion */
+/* Portfolio v2 — Site-Wide Scroll Choreography & View Transitions */
 
-@keyframes pf-scroll-bob {
-  0%, 100% { transform: translateY(0); opacity: 0.9; }
-  50% { transform: translateY(14px); opacity: 0.25; }
+@keyframes pf-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-@keyframes pf-pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.35); opacity: 0.45; }
+@keyframes pf-hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-@keyframes pf-marquee-scroll {
-  from { transform: translateX(0); }
-  to { transform: translateX(-50%); }
+@keyframes pf-scroll-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(38px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-@keyframes pf-rise {
-  from { opacity: 0; transform: translateY(22px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes pf-curtain-unmask {
+  from {
+    opacity: 0.15;
+    clip-path: inset(12% 0 0 0 round 12px);
+    transform: translateY(26px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 12px);
+    transform: translateY(0) scale(1);
+  }
 }
 
-.pf-hero__word--top {
-  animation: pf-rise 0.9s var(--ease-expo) 0.08s both;
+@keyframes pf-bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
-.pf-hero__word--bottom {
-  animation: pf-rise 0.9s var(--ease-expo) 0.18s both;
+/* Above-the-fold entrance choreography */
+.pf-hero__title {
+  animation: pf-hero-rise 0.9s var(--ease-expo) 0.06s both;
 }
 
-.pf-hud-panel--left {
-  animation: pf-rise 0.85s var(--ease-expo) 0.28s both;
+.pf-hero__sides {
+  animation: pf-hero-rise 0.85s var(--ease-expo) 0.18s both;
 }
 
-.pf-hud-panel--right {
-  animation: pf-rise 0.85s var(--ease-expo) 0.34s both;
+/* Native GPU-composited Scroll-Driven Animations (Chromium / modern browsers) */
+@supports (animation-timeline: view()) {
+  .pf-section-head,
+  .pf-manifesto-grid,
+  .pf-timeline__item,
+  .pf-skill-group,
+  .pf-more-banner,
+  .pf-footer__cta-block {
+    animation: pf-scroll-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 28%;
+  }
+
+  .pf-work-card,
+  .pf-frame-card {
+    animation: pf-curtain-unmask linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 26%;
+  }
+
+  .pf-skill-bar__fill {
+    animation: pf-bar-grow linear both;
+    animation-timeline: view();
+    animation-range: entry 0% cover 32%;
+  }
 }
 
-/* Smooth view-transition crossfade */
+/* Smooth cross-document View Transitions */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 0.38s;
+  animation-duration: 0.35s;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-/* 404 Page */
-.pf-nf {
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 18px;
-  padding: 24px;
-}
-
-.pf-nf__code {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(6rem, 18vw, 13rem);
-  font-weight: 600;
-  line-height: 0.9;
-  color: var(--crimson);
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    animation: none !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }

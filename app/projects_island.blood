@@ -14,10 +14,9 @@ pub enum ProjFilter {
 @derive(Copy, Eq, Show)
 pub enum ProjMsg {
     Filter(ProjFilter)
-    PtrMove
-    PtrDown
 }
 
+@derive(Copy)
 pub struct ProjState {
     pub filter: ProjFilter
 }
@@ -52,16 +51,13 @@ pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
     let projects = pf_shared.all_projects()
     v.div { v =>
         v.class("pf-page-pad")
-        v.on_pointer_move(.PtrMove)
-        v.on_pointer_down(.PtrDown)
-
         v.div { v =>
             v.class("pf-container")
 
             v.div { v =>
                 v.class("pf-section-head")
                 v.div { v =>
-                    v.p { v => v.class("pf-eyebrow"); v.text("ARCHIVE // 08 SELECTED WORKS") }
+                    v.p { v => v.class("pf-eyebrow"); v.text("01 · Selected Works") }
                     v.h1 { v =>
                         v.class("pf-display-h1")
                         v.text("Selected ")
@@ -71,13 +67,13 @@ pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
                 v.div { v =>
                     v.class("pf-filter-bar")
                     v.role("tablist")
-                    v.aria_label("Filter projects by domain")
-                    draw_filter_btn(s.filter, .All, "ALL · 08", mut v)
-                    draw_filter_btn(s.filter, .Ecommerce, "E-COMMERCE · 02", mut v)
-                    draw_filter_btn(s.filter, .Commercial, "COMMERCIAL · 02", mut v)
-                    draw_filter_btn(s.filter, .Saas, "SAAS & AI · 02", mut v)
-                    draw_filter_btn(s.filter, .Social, "SOCIAL · 01", mut v)
-                    draw_filter_btn(s.filter, .ThreeD, "3D & WEBGL · 01", mut v)
+                    v.aria_label("Filter projects by category")
+                    draw_filter_btn(s.filter, .All, "All (08)", mut v)
+                    draw_filter_btn(s.filter, .Ecommerce, "E-Commerce", mut v)
+                    draw_filter_btn(s.filter, .Commercial, "Commercial", mut v)
+                    draw_filter_btn(s.filter, .Saas, "SaaS & AI", mut v)
+                    draw_filter_btn(s.filter, .Social, "Social", mut v)
+                    draw_filter_btn(s.filter, .ThreeD, "3D & WebGL", mut v)
                 }
             }
 
@@ -94,41 +90,27 @@ pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
 
             v.section { v =>
                 v.class("pf-more-banner")
-                v.p { v => v.class("pf-eyebrow"); v.text("OPEN SOURCE & EXPERIMENTS") }
-                v.h2 { v => v.text("And much more on GitHub.") }
-                v.p { v =>
-                    v.text("Beyond these featured builds, I explore mobile apps, WebGL shaders, developer tools, and experimental games.")
+                v.div { v =>
+                    v.h2 { v => v.text("More experiments on GitHub.") }
+                    v.p { v =>
+                        v.text("Beyond these 8 featured builds, explore open-source experiments, mobile apps, and 3D prototypes.")
+                    }
                 }
                 v.a("https://github.com/ThisIsMahim") { v =>
                     v.target_blank()
-                    v.class("pf-pill pf-pill--crimson pf-pill--lg")
-                    v.text("EXPLORE @THISISMAHIM ON GITHUB ↗")
+                    v.class("pf-pill pf-pill--ivory pf-pill--lg")
+                    v.text("@ThisIsMahim on GitHub ↗")
                 }
             }
         }
     }
 }
 
-pub fn proj_on(mut s: ProjState, move msg: ProjMsg, ev: web.Event, mut cmds: web.Cmds<ProjMsg>) -> bool {
+pub fn proj_on(mut s: ProjState, move msg: ProjMsg, _ev: web.Event, mut _cmds: web.Cmds<ProjMsg>) -> bool {
     match msg {
         .Filter(f) => {
             s.filter = f
-            cmds.broadcast("ptr", "0.500,0.650,1")
             true
-        }
-        .PtrMove => {
-            let pe = web.PointerEvent.parse(ev.value)
-            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
-            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
-            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},0")
-            false
-        }
-        .PtrDown => {
-            let pe = web.PointerEvent.parse(ev.value)
-            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
-            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
-            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},1")
-            false
         }
     }
 }

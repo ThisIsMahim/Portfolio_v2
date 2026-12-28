@@ -1,31 +1,11 @@
-/// Global navigation bar, monogram emblem, and editorial footer (Option A: Obsidian, Crimson & Gold).
+/// Global matte sticky navbar with real v1 logo and editorial footer (Option B).
 namespace pf_shared
 
-pub fn draw_monogram_svg<Msg>(mut v: web.View<Msg>) {
-    v.svg("0 0 44 26") { v =>
-        v.class("pf-monogram-svg")
-        v.aria_hidden()
-        v.svg_path_with("M2 24V2h3.2l7.8 14.4L20.8 2H24v22h-3.1V8.2l-6.6 12.1h-2.6L5.1 8.2V24H2Z") { v =>
-            v.attr("fill", "currentColor")
-        }
-        v.svg_rect { v =>
-            v.attr("x", "18")
-            v.attr("y", "11.5")
-            v.attr("width", "8")
-            v.attr("height", "1.6")
-            v.attr("fill", "#d91636")
-        }
-        v.svg_path_with("M29 24V2h3.2l4.8 9.2L41.8 2H44v22h-3.1V8.4l-3.9 7.5-3.9-7.5V24H29Z") { v =>
-            v.attr("fill", "currentColor")
-        }
-    }
-}
-
-priv fn draw_nav_link(href: str, label: str, active: bool, mut v: web.View<web.NoMsg>) {
+priv fn draw_nav_link(num: str, href: str, label: str, active: bool, mut v: web.View<web.NoMsg>) {
     v.a(href) { v =>
         v.class(if active { "pf-nav__link is-active" } else { "pf-nav__link" })
+        v.span { v => v.class("pf-nav__num"); v.text(num) }
         v.span { v => v.text(label) }
-        v.span { v => v.class("pf-nav__dot"); v.aria_hidden() }
     }
 }
 
@@ -38,37 +18,36 @@ pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
             v.a("/") { v =>
                 v.class("pf-brand")
                 v.aria_label("Mahim Masrafi — Home")
-                v.span { v =>
-                    v.class("pf-brand__mark")
-                    v.text("M — M")
+                v.img("/assets/logo-transparent.webp", "Mahim Masrafi logo") { v =>
+                    v.class("pf-brand__logo")
+                    v.width_attr("40")
+                    v.height_attr("40")
                 }
                 v.span { v =>
                     v.class("pf-brand__name")
-                    v.text("MAHIM MASRAFI")
+                    v.text("Mahim Masrafi")
                 }
             }
 
             v.nav { v =>
                 v.class("pf-nav")
                 v.aria_label("Primary")
-                draw_nav_link("/projects/", "WORKS", active_route == "projects", mut v)
-                draw_nav_link("/gallery/", "GALLERY", active_route == "gallery", mut v)
-                draw_nav_link("/about/", "ABOUT", active_route == "about", mut v)
-                draw_nav_link("/contact/", "CONTACT", active_route == "contact", mut v)
+                draw_nav_link("01", "/projects/", "Works", active_route == "projects", mut v)
+                draw_nav_link("02", "/gallery/", "Gallery", active_route == "gallery", mut v)
+                draw_nav_link("03", "/about/", "About", active_route == "about", mut v)
+                draw_nav_link("04", "/contact/", "Contact", active_route == "contact", mut v)
             }
 
             v.div { v =>
                 v.class("pf-header__actions")
-                v.a("mailto:mahimmasrafi04@gmail.com?subject=Project%20Inquiry%20%E2%80%94%20Portfolio") { v =>
-                    v.class("pf-pill pf-pill--gold")
-                    v.span { v => v.text("HIRE ME") }
-                    v.span { v => v.class("pf-pill__arrow"); v.aria_hidden(); v.text("↗") }
-                }
                 v.a(CV_URL) { v =>
-                    v.class("pf-pill pf-pill--crimson")
+                    v.class("pf-pill pf-pill--ghost")
                     v.attr("download", "")
-                    v.span { v => v.text("DOWNLOAD CV") }
-                    v.span { v => v.class("pf-pill__arrow"); v.aria_hidden(); v.text("↓") }
+                    v.text("CV ↓")
+                }
+                v.a("mailto:mahimmasrafi04@gmail.com?subject=Project%20Inquiry") { v =>
+                    v.class("pf-pill pf-pill--ivory")
+                    v.text("Hire Me ↗")
                 }
                 v.button { v =>
                     v.type_attr("button")
@@ -86,21 +65,21 @@ pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
             v.class("pf-mobile-drawer")
             v.nav { v =>
                 v.class("pf-mobile-drawer__nav")
-                v.a("/") { v => v.text("00 // HOME") }
-                v.a("/projects/") { v => v.text("01 // SELECTED WORKS") }
-                v.a("/gallery/") { v => v.text("02 // VISUALIST GALLERY") }
-                v.a("/about/") { v => v.text("03 // DOSSIER & VENTURES") }
-                v.a("/contact/") { v => v.text("04 // CONTACT CONCIERGE") }
+                v.a("/") { v => v.text("Home") }
+                v.a("/projects/") { v => v.text("01 Works") }
+                v.a("/gallery/") { v => v.text("02 Gallery") }
+                v.a("/about/") { v => v.text("03 About") }
+                v.a("/contact/") { v => v.text("04 Contact") }
                 v.div { v =>
                     v.class("pf-mobile-drawer__ctas")
-                    v.a("mailto:mahimmasrafi04@gmail.com") { v =>
-                        v.class("pf-pill pf-pill--gold")
-                        v.text("HIRE ME ↗")
-                    }
                     v.a(CV_URL) { v =>
-                        v.class("pf-pill pf-pill--crimson")
+                        v.class("pf-pill pf-pill--ghost")
                         v.attr("download", "")
                         v.text("CV ↓")
+                    }
+                    v.a("mailto:mahimmasrafi04@gmail.com") { v =>
+                        v.class("pf-pill pf-pill--ivory")
+                        v.text("Hire Me ↗")
                     }
                 }
             }
@@ -108,35 +87,37 @@ pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
     }
 }
 
-pub fn draw_footer(mut v: web.View<web.NoMsg>) {
+pub fn draw_footer(compact: bool, mut v: web.View<web.NoMsg>) {
     let socials = social_links()
     v.footer { v =>
-        v.class("pf-footer")
+        v.class(if compact { "pf-footer pf-footer--compact" } else { "pf-footer" })
         v.div { v =>
             v.class("pf-container")
 
-            v.div { v =>
-                v.class("pf-footer__cta-block")
-                v.p { v =>
-                    v.class("pf-eyebrow")
-                    v.text("AVAILABLE FOR SELECT COLLABORATIONS · DHAKA / REMOTE")
-                }
-                v.h2 { v =>
-                    v.class("pf-footer__headline")
-                    v.text("Let’s craft something ")
-                    v.em { v => v.text("unforgettable.") }
-                }
+            if !compact {
                 v.div { v =>
-                    v.class("pf-footer__cta-row")
-                    v.a("/contact/") { v =>
-                        v.class("pf-pill pf-pill--crimson pf-pill--lg")
-                        v.text("START A CONVERSATION ↗")
+                    v.class("pf-footer__cta-block")
+                    v.p { v =>
+                        v.class("pf-eyebrow")
+                        v.text("Available for select collaborations · Dhaka / Remote")
                     }
-                    v.button { v =>
-                        v.type_attr("button")
-                        v.class("pf-pill pf-pill--gold pf-pill--lg")
-                        v.client_copy(OWNER_EMAIL, "COPIED TO CLIPBOARD")
-                        v.text("COPY MAHIMMASRAFI04@GMAIL.COM")
+                    v.h2 { v =>
+                        v.class("pf-footer__headline")
+                        v.text("Let’s build something ")
+                        v.em { v => v.text("lasting.") }
+                    }
+                    v.div { v =>
+                        v.class("pf-footer__cta-row")
+                        v.a("/contact/") { v =>
+                            v.class("pf-pill pf-pill--crimson pf-pill--lg")
+                            v.text("Start a Conversation ↗")
+                        }
+                        v.button { v =>
+                            v.type_attr("button")
+                            v.class("pf-pill pf-pill--ghost pf-pill--lg")
+                            v.client_copy(OWNER_EMAIL, "Copied to clipboard")
+                            v.text("Copy mahimmasrafi04@gmail.com")
+                        }
                     }
                 }
             }
@@ -145,8 +126,12 @@ pub fn draw_footer(mut v: web.View<web.NoMsg>) {
                 v.class("pf-footer__meta")
                 v.div { v =>
                     v.class("pf-footer__brand")
-                    v.span { v => v.class("pf-brand__mark"); v.text("M — M") }
-                    v.span { v => v.class("pf-footer__copy"); v.text("© 2026 C M Mahim Masrafi. All rights reserved.") }
+                    v.img("/assets/logo-transparent.webp", "Mahim Masrafi logo") { v =>
+                        v.class("pf-brand__logo--sm")
+                        v.width_attr("32")
+                        v.height_attr("32")
+                    }
+                    v.span { v => v.class("pf-footer__copy"); v.text("© 2026 C M Mahim Masrafi") }
                 }
                 v.div { v =>
                     v.class("pf-footer__socials")
@@ -158,11 +143,6 @@ pub fn draw_footer(mut v: web.View<web.NoMsg>) {
                             v.text(s.platform)
                         }
                     }
-                }
-                v.div { v =>
-                    v.class("pf-telemetry-badge")
-                    v.span { v => v.class("pf-pulse-dot"); v.aria_hidden() }
-                    v.span { v => v.text("BUILT IN BLOOD · WEBGL2 · 0 KB USER JS") }
                 }
             }
         }

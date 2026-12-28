@@ -1,4 +1,4 @@
-/// Interactive Contact Concierge island (`entry: "contact"`) posting directly to EmailJS REST API.
+/// Interactive Contact form island (`entry: "contact"`) posting directly to EmailJS REST API.
 namespace pf_app
 
 priv const CT_REQ_SEND: u32 = 21u32
@@ -17,7 +17,6 @@ pub enum CtMsg {
     SetEmail
     SetMessage
     Submit
-    PtrMove
 }
 
 pub struct CtState {
@@ -60,14 +59,13 @@ pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
 
     v.div { v =>
         v.class("pf-page-pad")
-        v.on_pointer_move(.PtrMove)
         v.div { v =>
             v.class("pf-container")
             v.div { v =>
                 v.class("pf-contact-grid")
 
                 v.div { v =>
-                    v.p { v => v.class("pf-eyebrow"); v.text("CONCIERGE // DIRECT LINE") }
+                    v.p { v => v.class("pf-eyebrow"); v.text("04 · Contact") }
                     v.h1 { v =>
                         v.class("pf-display-h1")
                         v.text("Get in ")
@@ -75,15 +73,15 @@ pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
                     }
                     v.p { v =>
                         v.class("pf-lead")
-                        v.text("Have an ambitious product, brand platform, or visual story in mind? Send a message directly — delivered straight from Blood WebAssembly.")
+                        v.text("Have a product, platform, or visual collaboration in mind? Send a message directly or copy my email below.")
                     }
                     v.div { v =>
                         v.class("pf-page-hero__actions")
                         v.button { v =>
                             v.type_attr("button")
-                            v.class("pf-pill pf-pill--gold")
-                            v.client_copy(pf_shared.OWNER_EMAIL, "EMAIL COPIED")
-                            v.text("COPY MAHIMMASRAFI04@GMAIL.COM")
+                            v.class("pf-pill pf-pill--ghost")
+                            v.client_copy(pf_shared.OWNER_EMAIL, "Email copied")
+                            v.text("Copy mahimmasrafi04@gmail.com")
                         }
                     }
                     v.div { v =>
@@ -94,7 +92,7 @@ pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
                                 v.target_blank()
                                 v.class("pf-social-card")
                                 v.span { v => v.class("pf-mono-idx"); v.text(sc.platform) }
-                                v.span { v => v.class("pf-mono-gold"); v.text("${sc.handle} ↗") }
+                                v.span { v => v.class("pf-mono-muted"); v.text("${sc.handle} ↗") }
                             }
                         }
                     }
@@ -110,7 +108,7 @@ pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
                         v.input { v =>
                             v.id("ct-name")
                             v.type_attr("text")
-                            v.placeholder("Ada Lovelace")
+                            v.placeholder("Your name")
                             v.value_prop(s.name)
                             v.required(true)
                             v.on_input(.SetName)
@@ -123,7 +121,7 @@ pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
                         v.input { v =>
                             v.id("ct-email")
                             v.type_attr("email")
-                            v.placeholder("ada@domain.com")
+                            v.placeholder("you@domain.com")
                             v.value_prop(s.email)
                             v.required(true)
                             v.on_input(.SetEmail)
@@ -132,7 +130,7 @@ pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
 
                     v.div { v =>
                         v.class("pf-field")
-                        v.label { v => v.attr("for", "ct-msg"); v.text("Project Brief / Message") }
+                        v.label { v => v.attr("for", "ct-msg"); v.text("Message") }
                         v.textarea { v =>
                             v.id("ct-msg")
                             v.attr("rows", "5")
@@ -155,7 +153,7 @@ pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
                         v.type_attr("submit")
                         v.class("pf-pill pf-pill--crimson pf-pill--lg")
                         v.disabled(sending)
-                        v.text(if sending { "TRANSMITTING..." } else { "SEND MESSAGE ↗" })
+                        v.text(if sending { "Sending..." } else { "Send Message ↗" })
                     }
                 }
             }
@@ -168,13 +166,6 @@ pub fn ct_on(mut s: CtState, move msg: CtMsg, ev: web.Event, mut cmds: web.Cmds<
         .SetName => { s.name = ev.value.clone(); false }
         .SetEmail => { s.email = ev.value.clone(); false }
         .SetMessage => { s.message = ev.value.clone(); false }
-        .PtrMove => {
-            let pe = web.PointerEvent.parse(ev.value)
-            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
-            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
-            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},0")
-            false
-        }
         .Submit => {
             cmds.prevent_default()
             if s.name.trim().is_empty() || s.email.trim().is_empty() || s.message.trim().is_empty() {
@@ -191,7 +182,6 @@ pub fn ct_on(mut s: CtState, move msg: CtMsg, ev: web.Event, mut cmds: web.Cmds<
             let m_esc = json_esc(s.message)
             req.body = "{\"service_id\":\"${pf_shared.EMAILJS_SERVICE}\",\"template_id\":\"${pf_shared.EMAILJS_TEMPLATE}\",\"user_id\":\"${pf_shared.EMAILJS_PUBLIC_KEY}\",\"template_params\":{\"name\":\"${n_esc}\",\"email\":\"${e_esc}\",\"message\":\"${m_esc}\"}}"
             cmds.fetch(CT_REQ_SEND, req)
-            cmds.broadcast("ptr", "0.500,0.500,1")
             true
         }
     }
@@ -203,13 +193,13 @@ pub fn ct_notify(mut s: CtState, kind: u32, req_id: u32, payload: str, mut _cmds
         .FetchOk(_, reply) => {
             if reply.status >= 200u32 && reply.status < 300u32 {
                 s.status = .Sent
-                s.note = "Message transmitted successfully. I will reply shortly."
+                s.note = "Message sent successfully. I will reply shortly."
                 s.name = ""
                 s.email = ""
                 s.message = ""
             } else {
                 s.status = .Failed
-                s.note = "Delivery returned HTTP ${reply.status}. You can also email mahimmasrafi04@gmail.com directly."
+                s.note = "Delivery returned HTTP ${reply.status}. You can email mahimmasrafi04@gmail.com directly."
             }
             true
         }
