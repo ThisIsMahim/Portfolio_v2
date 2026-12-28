@@ -1,0 +1,203 @@
+/// Interactive Dual-Persona Depth-Sandwich Hero island (`entry: "hero"`).
+/// Tracks pointer position for parallax and broadcasts pointer/persona state to the WebGL2 fluid canvas.
+namespace pf_app
+
+@derive(Copy, Eq, Show)
+pub enum Persona {
+    Neutral
+    Engineer
+    Visualist
+}
+
+@derive(Copy, Eq, Show)
+pub enum HeroMsg {
+    PtrMove
+    PtrDown
+    PtrLeave
+    SetPersona(Persona)
+}
+
+pub struct HeroState {
+    pub persona: Persona
+}
+
+pub fn hero_new(_init: str) -> HeroState {
+    HeroState { persona: .Neutral }
+}
+
+pub fn hero_init(mut _s: HeroState, mut _cmds: web.Cmds<HeroMsg>) {}
+
+priv fn persona_attr(p: Persona) -> str {
+    match p {
+        .Neutral => "neutral",
+        .Engineer => "engineer",
+        .Visualist => "visualist",
+    }
+}
+
+priv fn fmt_f32_3(x: f64) -> str {
+    let neg = x < 0.0
+    let ax = if neg { 0.0 - x } else { x }
+    let scaled = std.f64.floor(ax * 1000.0 + 0.5)
+    let n = if scaled <= 0.0 { 0u64 } else if scaled > 999999.0 { 999999u64 } else { scaled.to_i64().to_u64() }
+    let whole = n / 1000u64
+    let frac = n % 1000u64
+    let pad = if frac < 10u64 { "00" } else if frac < 100u64 { "0" } else { "" }
+    let sign = if neg && n > 0u64 { "-" } else { "" }
+    "${sign}${whole}.${pad}${frac}"
+}
+
+pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
+    let p_str = persona_attr(s.persona)
+    let is_eng = s.persona is .Engineer
+    let is_vis = s.persona is .Visualist
+    let is_neu = s.persona is .Neutral
+
+    v.section { v =>
+        v.id("pf-hero-root")
+        v.class("pf-hero")
+        v.data("persona", p_str)
+        v.on_pointer_move(.PtrMove)
+        v.on_pointer_down(.PtrDown)
+        v.on_pointer_leave(.PtrLeave)
+
+        // Mid-Back Monumental Diagonal Typography
+        v.div { v =>
+            v.class("pf-hero__type")
+            v.aria_hidden()
+            v.p { v => v.class("pf-hero__word pf-hero__word--top"); v.text("MAHIM") }
+            v.p { v => v.class("pf-hero__word pf-hero__word--bottom"); v.text("MASRAFI") }
+        }
+
+        // Center Foreground Transparent Cutout Portraits
+        v.div { v =>
+            v.class("pf-hero__portrait-stage")
+            v.div { v => v.class("pf-hero__aura"); v.aria_hidden() }
+            v.img("/assets/default-profile.webp", "Mahim Masrafi") { v =>
+                v.class(if is_neu { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
+                v.attr("fetchpriority", "high")
+            }
+            v.img("/assets/coder-profile.webp", "Mahim Masrafi — Software Engineer") { v =>
+                v.class(if is_eng { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
+            }
+            v.img("/assets/photographer-profile.webp", "Mahim Masrafi — Photographer") { v =>
+                v.class(if is_vis { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
+            }
+        }
+
+        // Split-Stage HUD Portals
+        v.div { v =>
+            v.class("pf-hero__hud")
+            v.div { v =>
+                v.class(if is_eng { "pf-hud-panel pf-hud-panel--left is-hot" } else { "pf-hud-panel pf-hud-panel--left" })
+                v.span { v => v.class("pf-hud-panel__code"); v.text("01 // ENGINEER") }
+                v.p { v => v.class("pf-hud-panel__sub"); v.text("Full Stack · Founder · AI · 3D") }
+                v.a("/projects/") { v =>
+                    v.class("pf-hud-panel__cta")
+                    v.text("← SELECTED WORKS")
+                }
+            }
+            v.div { v =>
+                v.class(if is_vis { "pf-hud-panel pf-hud-panel--right is-hot" } else { "pf-hud-panel pf-hud-panel--right" })
+                v.span { v => v.class("pf-hud-panel__code"); v.text("02 // VISUALIST") }
+                v.p { v => v.class("pf-hud-panel__sub"); v.text("Photography · Direction · Light") }
+                v.a("/gallery/") { v =>
+                    v.class("pf-hud-panel__cta")
+                    v.text("GALLERY ARCHIVE →")
+                }
+            }
+        }
+
+        // Mobile Persona Switcher
+        v.div { v =>
+            v.class("pf-hero__mobile-switch")
+            v.button { v =>
+                v.type_attr("button")
+                v.class(if is_eng { "pf-hero__mobile-btn is-active" } else { "pf-hero__mobile-btn" })
+                v.on_click(.SetPersona(.Engineer))
+                v.text("01 ENGINEER")
+            }
+            v.button { v =>
+                v.type_attr("button")
+                v.class(if is_neu { "pf-hero__mobile-btn is-active" } else { "pf-hero__mobile-btn" })
+                v.on_click(.SetPersona(.Neutral))
+                v.text("ALL")
+            }
+            v.button { v =>
+                v.type_attr("button")
+                v.class(if is_vis { "pf-hero__mobile-btn is-active" } else { "pf-hero__mobile-btn" })
+                v.on_click(.SetPersona(.Visualist))
+                v.text("02 VISUALIST")
+            }
+        }
+
+        // Bottom Scroll Cue & Blood Telemetry
+        v.div { v =>
+            v.class("pf-hero__bottom")
+            v.a("#featured-works") { v =>
+                v.class("pf-scroll-cue")
+                v.aria_label("Scroll to Selected Works")
+                v.span { v => v.class("pf-scroll-cue__dot") }
+            }
+            v.div { v =>
+                v.class("pf-telemetry-badge")
+                v.span { v => v.class("pf-pulse-dot"); v.aria_hidden() }
+                v.span { v => v.text("BUILT IN BLOOD · WEBGL2 · 0 KB USER JS") }
+            }
+        }
+    }
+}
+
+pub fn hero_on(mut s: HeroState, move msg: HeroMsg, ev: web.Event, mut cmds: web.Cmds<HeroMsg>) -> bool {
+    match msg {
+        .PtrMove => {
+            let pe = web.PointerEvent.parse(ev.value)
+            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
+            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
+            let nx = pe.x / w
+            let ny = 1.0 - (pe.y / h)
+            let px = (nx - 0.5) * 2.0
+            let py = ((pe.y / h) - 0.5) * 2.0
+
+            cmds.set_style_sel("#pf-hero-root", "--px", fmt_f32_3(px))
+            cmds.set_style_sel("#pf-hero-root", "--py", fmt_f32_3(py))
+            cmds.broadcast("ptr", "${fmt_f32_3(nx)},${fmt_f32_3(ny)},0")
+
+            let next_p = if nx < 0.44 { Persona.Engineer } else if nx > 0.56 { Persona.Visualist } else { Persona.Neutral }
+            if next_p != s.persona {
+                s.persona = next_p
+                cmds.broadcast_sticky("persona", persona_attr(next_p))
+                return true
+            }
+            false
+        }
+        .PtrDown => {
+            let pe = web.PointerEvent.parse(ev.value)
+            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
+            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
+            let nx = pe.x / w
+            let ny = 1.0 - (pe.y / h)
+            cmds.broadcast("ptr", "${fmt_f32_3(nx)},${fmt_f32_3(ny)},1")
+            false
+        }
+        .PtrLeave => {
+            cmds.set_style_sel("#pf-hero-root", "--px", "0")
+            cmds.set_style_sel("#pf-hero-root", "--py", "0")
+            if !(s.persona is .Neutral) {
+                s.persona = .Neutral
+                cmds.broadcast_sticky("persona", "neutral")
+                return true
+            }
+            false
+        }
+        .SetPersona(p) => {
+            s.persona = p
+            cmds.broadcast_sticky("persona", persona_attr(p))
+            true
+        }
+    }
+}
+
+pub fn hero_notify(mut _s: HeroState, _kind: u32, _req_id: u32, _payload: str, mut _cmds: web.Cmds<HeroMsg>) -> bool {
+    false
+}

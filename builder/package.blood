@@ -1,0 +1,13 @@
+/// Native Blood static site generator emitting dist/ for Vercel deployment.
+Package {
+    name: "pf_builder"
+    src: "."
+    entry: "pf_builder.main"
+    deps: [
+        Dep { name: "web", caps: [] }
+        Dep { name: "web_build", caps: [.Fs, .Stdio] }
+        Dep { name: "pf_shared", caps: [] }
+    ]
+    caps: [.Fs, .Stdio, .Env]
+    test_caps: []
+}

@@ -1,0 +1,8 @@
+/// Pure shared data and SSR/hydrated view components for Portfolio v2.
+Package {
+    name: "pf_shared"
+    src: "."
+    deps: [Dep { name: "web", caps: [] }]
+    caps: []
+    test_caps: []
+}

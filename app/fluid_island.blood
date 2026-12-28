@@ -1,0 +1,267 @@
+/// Full-viewport WebGL2 viscous fluid blood island (`entry: "fluid"`).
+/// Renders 2-pass ping-pong FBO wake advection + glossy specular liquid blood at 60/120fps.
+namespace pf_app
+
+priv const FL_REQ_RAF: u32 = 1u32
+priv const FL_REQ_VIEW: u32 = 2u32
+priv const FL_REQ_SCROLL: u32 = 3u32
+priv const FL_REQ_RESIZE: u32 = 4u32
+
+priv const FL_PROG_SIM: u32 = 1u32
+priv const FL_PROG_REN: u32 = 2u32
+priv const FL_TEX_A: u32 = 1u32
+priv const FL_TEX_B: u32 = 2u32
+priv const FL_FBO_A: u32 = 1u32
+priv const FL_FBO_B: u32 = 2u32
+priv const FL_SIM_SIZE: u32 = 256u32
+
+@derive(Copy, Eq, Show)
+pub enum FluidMsg {
+    Noop
+}
+
+pub struct FluidState {
+    pub inited: bool
+    pub ping: bool
+    pub raf_armed: bool
+    pub hidden: bool
+    pub reduced: bool
+    pub time_s: f32
+    pub vw: f32
+    pub vh: f32
+    pub dpr: f32
+    pub scroll_y: f32
+    pub last_scroll_y: f32
+    pub scroll_vel: f32
+    pub ptr_x: f32
+    pub ptr_y: f32
+    pub prev_ptr_x: f32
+    pub prev_ptr_y: f32
+    pub pulse_x: f32
+    pub pulse_y: f32
+    pub pulse_e: f32
+    pub persona: f32
+    pub target_persona: f32
+    pub intensity: f32
+}
+
+pub fn fluid_new(init: str) -> FluidState {
+    let inten: f32 = if init == "subdued" { 0.72f32 } else { 1.0f32 }
+    FluidState {
+        inited: false,
+        ping: false,
+        raf_armed: false,
+        hidden: false,
+        reduced: false,
+        time_s: 0.0f32,
+        vw: 1280.0f32,
+        vh: 720.0f32,
+        dpr: 1.0f32,
+        scroll_y: 0.0f32,
+        last_scroll_y: 0.0f32,
+        scroll_vel: 0.0f32,
+        ptr_x: 0.5f32,
+        ptr_y: 0.5f32,
+        prev_ptr_x: 0.5f32,
+        prev_ptr_y: 0.5f32,
+        pulse_x: 0.5f32,
+        pulse_y: 0.5f32,
+        pulse_e: 0.85f32,
+        persona: 0.0f32,
+        target_persona: 0.0f32,
+        intensity: inten,
+    }
+}
+
+pub fn fluid_init(mut s: FluidState, mut cmds: web.Cmds<FluidMsg>) {
+    cmds.observe_viewport(FL_REQ_VIEW, "#pf-blood-canvas", "")
+    cmds.subscribe(FL_REQ_SCROLL, "scroll")
+    cmds.subscribe(FL_REQ_RESIZE, "resize")
+    if !s.raf_armed {
+        s.raf_armed = true
+        cmds.raf(FL_REQ_RAF)
+    }
+}
+
+pub fn fluid_draw(_s: FluidState, mut v: web.View<FluidMsg>) {
+    v.div { v =>
+        v.class("pf-fluid-layer")
+        v.aria_hidden()
+        v.canvas { v =>
+            v.id("pf-blood-canvas")
+            v.class("pf-fluid-canvas")
+        }
+    }
+}
+
+pub fn fluid_on(mut _s: FluidState, move _msg: FluidMsg, _ev: web.Event, mut _cmds: web.Cmds<FluidMsg>) -> bool {
+    false
+}
+
+priv fn fl_parse_f32(s: str) -> f32 {
+    (std.num.parse_f64(s) ?? 0.0).to_f32()
+}
+
+priv fn fl_clamp(x: f32, lo: f32, hi: f32) -> f32 {
+    if x < lo { lo } else if x > hi { hi } else { x }
+}
+
+priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<FluidMsg>) {
+    let buf = web.GpuBuf.new()
+    let dpr = fl_clamp(s.dpr, 1.0f32, 2.0f32)
+    let vw = if s.vw < 32.0f32 { 1280.0f32 } else { s.vw }
+    let vh = if s.vh < 32.0f32 { 720.0f32 } else { s.vh }
+    let aspect = vw / vh
+
+    if !s.inited {
+        let zeros = Vec.filled<u8>(FL_SIM_SIZE.to_u64() * FL_SIM_SIZE.to_u64() * 4u64, 0u8)
+        buf.create_frag_program(FL_PROG_SIM, fluid_sim_fs())
+        buf.create_frag_program(FL_PROG_REN, fluid_render_fs())
+        buf.create_texture_rgba(FL_TEX_A, FL_SIM_SIZE, FL_SIM_SIZE, zeros.view_of(), true, false)
+        buf.create_texture_rgba(FL_TEX_B, FL_SIM_SIZE, FL_SIM_SIZE, zeros.view_of(), true, false)
+        buf.create_fbo(FL_FBO_A, FL_TEX_A)
+        buf.create_fbo(FL_FBO_B, FL_TEX_B)
+        s.inited = true
+    }
+
+    // Smoothly approach target persona & decay shockwave/scroll momentum
+    s.persona = s.persona + (s.target_persona - s.persona) * fl_clamp(dt_s * 4.5f32, 0.0f32, 1.0f32)
+    let dx = fl_clamp(s.ptr_x - s.prev_ptr_x, -0.25f32, 0.25f32)
+    let dy = fl_clamp(s.ptr_y - s.prev_ptr_y, -0.25f32, 0.25f32)
+    s.prev_ptr_x = s.ptr_x
+    s.prev_ptr_y = s.ptr_y
+
+    let src_tex = if s.ping { FL_TEX_B } else { FL_TEX_A }
+    let dst_fbo = if s.ping { FL_FBO_A } else { FL_FBO_B }
+    let dst_tex = if s.ping { FL_TEX_A } else { FL_TEX_B }
+
+    // Pass 1: Ping-pong viscous wake simulation
+    buf.bind_fbo(dst_fbo)
+    buf.viewport(0u32, 0u32, FL_SIM_SIZE, FL_SIM_SIZE)
+    buf.set_blend(web.GPU_BLEND_NONE)
+    buf.use_program(FL_PROG_SIM)
+    buf.bind_texture(0u32, src_tex, "u_prev")
+    let sim_u: [f32; 12] = [
+        s.time_s, dt_s, s.scroll_vel, aspect,
+        s.ptr_x, s.ptr_y, dx, dy,
+        s.pulse_x, s.pulse_y, s.pulse_e, s.persona,
+    ]
+    buf.uniform_4fv("u_sim", sim_u)
+    buf.draw_fullscreen()
+
+    // Pass 2: Full-viewport glossy blood surface shading
+    buf.bind_fbo(0u32)
+    buf.resize(vw, vh, dpr)
+    buf.set_blend(web.GPU_BLEND_NONE)
+    buf.use_program(FL_PROG_REN)
+    buf.bind_texture(0u32, dst_tex, "u_field")
+    let red_f: f32 = if s.reduced { 1.0f32 } else { 0.0f32 }
+    let ren_u: [f32; 12] = [
+        s.time_s, aspect, s.scroll_y / vh, red_f,
+        s.ptr_x, s.ptr_y, s.persona, s.intensity,
+        vw * dpr, vh * dpr, 0.0f32, 0.0f32,
+    ]
+    buf.uniform_4fv("u_ren", ren_u)
+    buf.draw_fullscreen()
+
+    s.ping = !s.ping
+    s.pulse_e = s.pulse_e * 0.90f32
+    if s.pulse_e < 0.01f32 { s.pulse_e = 0.0f32 }
+    s.scroll_vel = s.scroll_vel * 0.85f32
+
+    cmds.gpu_owned("#pf-blood-canvas", buf.to_vec())
+}
+
+pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut cmds: web.Cmds<FluidMsg>) -> bool {
+    let ev = web.HostEvent.decode(kind, req_id, payload)
+    match ev {
+        .Frame(_, f) => {
+            s.raf_armed = false
+            let dt = fl_clamp((f.dt_ms / 1000.0).to_f32(), 0.004f32, 0.05f32)
+            s.time_s = s.time_s + dt
+            if f.vw > 0.0 { s.vw = f.vw.to_f32() }
+            if f.vh > 0.0 { s.vh = f.vh.to_f32() }
+            if f.dpr > 0.0 { s.dpr = f.dpr.to_f32() }
+            let sy = f.scroll_y.to_f32()
+            s.scroll_vel = fl_clamp((sy - s.last_scroll_y) * 0.012f32, -2.5f32, 2.5f32)
+            s.last_scroll_y = sy
+            s.scroll_y = sy
+
+            if !s.hidden {
+                fluid_render_frame(mut s, dt, mut cmds)
+                if !s.reduced {
+                    s.raf_armed = true
+                    cmds.raf(FL_REQ_RAF)
+                }
+            }
+        }
+        .Resize(_, r) => {
+            if r.width > 0.0 { s.vw = r.width.to_f32() }
+            if r.height > 0.0 { s.vh = r.height.to_f32() }
+            if r.dpr > 0.0 { s.dpr = r.dpr.to_f32() }
+        }
+        .WindowResize(r) => {
+            if r.width > 0.0 { s.vw = r.width.to_f32() }
+            if r.height > 0.0 { s.vh = r.height.to_f32() }
+            if r.dpr > 0.0 { s.dpr = r.dpr.to_f32() }
+        }
+        .WindowScroll(sc) => {
+            let sy = sc.top.to_f32()
+            s.scroll_vel = fl_clamp((sy - s.last_scroll_y) * 0.015f32, -2.5f32, 2.5f32)
+            s.last_scroll_y = sy
+            s.scroll_y = sy
+        }
+        .Media(_, reduced) => {
+            s.reduced = reduced
+            if !reduced && !s.hidden && !s.raf_armed {
+                s.raf_armed = true
+                cmds.raf(FL_REQ_RAF)
+            }
+        }
+        .Visibility(vis) => {
+            s.hidden = !vis
+            if vis && !s.reduced && !s.raf_armed {
+                s.raf_armed = true
+                cmds.raf(FL_REQ_RAF)
+            }
+        }
+        .GpuContextLost(_, lost) => {
+            if lost {
+                s.inited = false
+            } else if !s.hidden && !s.raf_armed {
+                s.raf_armed = true
+                cmds.raf(FL_REQ_RAF)
+            }
+        }
+        .Broadcast(b) => {
+            if b.topic == "ptr" {
+                let parts = b.data.split(",")
+                if parts.len() >= 2u64 {
+                    s.ptr_x = fl_clamp(fl_parse_f32(parts[0]), 0.0f32, 1.0f32)
+                    s.ptr_y = fl_clamp(fl_parse_f32(parts[1]), 0.0f32, 1.0f32)
+                    if parts.len() >= 3u64 && parts[2] == "1" {
+                        s.pulse_x = s.ptr_x
+                        s.pulse_y = s.ptr_y
+                        s.pulse_e = 1.0f32
+                    }
+                }
+            } else if b.topic == "persona" {
+                if b.data == "engineer" {
+                    s.target_persona = -1.0f32
+                    s.pulse_x = 0.25f32
+                    s.pulse_y = 0.5f32
+                    s.pulse_e = 0.9f32
+                } else if b.data == "visualist" {
+                    s.target_persona = 1.0f32
+                    s.pulse_x = 0.75f32
+                    s.pulse_y = 0.5f32
+                    s.pulse_e = 0.9f32
+                } else {
+                    s.target_persona = 0.0f32
+                }
+            }
+        }
+        _ => ()
+    }
+    false
+}

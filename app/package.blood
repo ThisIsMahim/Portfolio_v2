@@ -1,0 +1,13 @@
+/// Shared multi-island wasm32 cdylib for Portfolio v2 (interactive hero, works, gallery, contact).
+Package {
+    name: "pf_app"
+    src: "."
+    entry: "pf_app.root"
+    deps: [
+        Dep { name: "web", caps: [] }
+        Dep { name: "pf_shared", caps: [] }
+    ]
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["bw_*"] }
+}

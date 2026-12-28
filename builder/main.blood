@@ -1,0 +1,294 @@
+/// Native Blood static site generator emitting dist/ for Vercel deployment.
+/// Routes: /, /projects/, /gallery/, /about/, /contact/, /404.html
+namespace pf_builder
+
+priv fn make_head(
+    title: str,
+    desc: str,
+    canonical: str,
+    css_url: str,
+    gpu_js_url: str,
+    with_gpu: bool,
+) -> web.Head {
+    let h = web.Head.new(title)
+    h.description = desc.clone()
+    h.canonical = canonical.clone()
+    h.theme_color = "#060405"
+    h.color_scheme = "dark"
+    h.favicon_ico("/favicon.ico")
+    h.stylesheet(css_url)
+    h.view_transitions = true
+    if with_gpu {
+        h.module_script(gpu_js_url)
+    }
+    h.og = web.OgMeta {
+        site_name: "Mahim Masrafi",
+        title: title.clone(),
+        description: desc.clone(),
+        url: canonical.clone(),
+    }
+    h
+}
+
+priv fn embed_fluid_bg(wasm_url: str, mode: str, mut v: web.View<web.NoMsg>) {
+    v.island_client_only<web.NoMsg>(
+        web.IslandSpec {
+            name: "fluid",
+            src: wasm_url.clone(),
+            trigger: .Load,
+            entry: "fluid",
+            state: mode.clone(),
+            resume: false,
+        },
+        { iv =>
+            iv.div { iv =>
+                iv.class("pf-fluid-layer")
+                iv.aria_hidden()
+                iv.canvas { iv =>
+                    iv.id("pf-blood-canvas")
+                    iv.class("pf-fluid-canvas")
+                }
+            }
+        },
+    )
+    v.div { v =>
+        v.class("pf-fluid-vignette")
+        v.aria_hidden()
+    }
+}
+
+priv fn build_home_page(css_url: str, gpu_js: str, wasm_url: str, canonical: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    embed_fluid_bg(wasm_url.clone(), "hero", mut v)
+    v.div { v =>
+        v.class("pf-shell")
+        pf_shared.draw_navbar("home", mut v)
+        v.main_el { v =>
+            v.island_client_only<web.NoMsg>(
+                web.IslandSpec {
+                    name: "hero",
+                    src: wasm_url.clone(),
+                    trigger: .Load,
+                    entry: "hero",
+                    resume: false,
+                },
+                { iv =>
+                    iv.section { iv =>
+                        iv.id("pf-hero-root")
+                        iv.class("pf-hero")
+                        iv.div { iv =>
+                            iv.class("pf-hero__type")
+                            iv.aria_hidden()
+                            iv.p { iv => iv.class("pf-hero__word pf-hero__word--top"); iv.text("MAHIM") }
+                            iv.p { iv => iv.class("pf-hero__word pf-hero__word--bottom"); iv.text("MASRAFI") }
+                        }
+                        iv.div { iv =>
+                            iv.class("pf-hero__portrait-stage")
+                            iv.div { iv => iv.class("pf-hero__aura"); iv.aria_hidden() }
+                            iv.img("/assets/default-profile.webp", "Mahim Masrafi") { iv =>
+                                iv.class("pf-hero__portrait is-active")
+                            }
+                        }
+                    }
+                },
+            )
+            pf_shared.draw_marquee(mut v)
+            pf_shared.draw_home_featured_works(mut v)
+            pf_shared.draw_home_darkroom_peek(mut v)
+            pf_shared.draw_home_manifesto(mut v)
+        }
+        pf_shared.draw_footer(mut v)
+    }
+    let h = make_head(
+        "Mahim Masrafi — Full Stack Engineer & Visualist",
+        "Portfolio of C M Mahim Masrafi — Full Stack Developer, Founder & CEO of Skybridge Digital, and Photographer. Built in pure Blood + WebGL2.",
+        canonical,
+        css_url,
+        gpu_js,
+        true,
+    )
+    web.Document.from_view(move h, v)
+}
+
+priv fn build_projects_page(css_url: str, gpu_js: str, wasm_url: str, canonical: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    embed_fluid_bg(wasm_url.clone(), "subdued", mut v)
+    v.div { v =>
+        v.class("pf-shell")
+        pf_shared.draw_navbar("projects", mut v)
+        v.main_el { v =>
+            v.island_client_only<web.NoMsg>(
+                web.IslandSpec {
+                    name: "projects",
+                    src: wasm_url.clone(),
+                    trigger: .Load,
+                    entry: "projects",
+                    resume: false,
+                },
+                { iv =>
+                    iv.div { iv =>
+                        iv.class("pf-page-pad")
+                        iv.div { iv =>
+                            iv.class("pf-container")
+                            iv.h1 { iv => iv.class("pf-display-h1"); iv.text("Selected Works") }
+                        }
+                    }
+                },
+            )
+        }
+        pf_shared.draw_footer(mut v)
+    }
+    let h = make_head(
+        "Selected Works — Mahim Masrafi",
+        "Explore 8 production platforms across E-Commerce, AI SaaS, Commercial Web, Social Networks, and 3D WebGL.",
+        canonical,
+        css_url,
+        gpu_js,
+        true,
+    )
+    web.Document.from_view(move h, v)
+}
+
+priv fn build_gallery_page(css_url: str, gpu_js: str, wasm_url: str, canonical: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    embed_fluid_bg(wasm_url.clone(), "subdued", mut v)
+    v.div { v =>
+        v.class("pf-shell")
+        pf_shared.draw_navbar("gallery", mut v)
+        v.main_el { v =>
+            v.island_client_only<web.NoMsg>(
+                web.IslandSpec {
+                    name: "gallery",
+                    src: wasm_url.clone(),
+                    trigger: .Load,
+                    entry: "gallery",
+                    resume: false,
+                },
+                { iv =>
+                    iv.div { iv =>
+                        iv.class("pf-page-pad")
+                        iv.div { iv =>
+                            iv.class("pf-container")
+                            iv.h1 { iv => iv.class("pf-display-h1"); iv.text("Through the Lens") }
+                        }
+                    }
+                },
+            )
+        }
+        pf_shared.draw_footer(mut v)
+    }
+    let h = make_head(
+        "Darkroom Gallery — Mahim Masrafi",
+        "Curated fine-art, portrait, street, and astrophotography archive by C M Mahim Masrafi.",
+        canonical,
+        css_url,
+        gpu_js,
+        true,
+    )
+    web.Document.from_view(move h, v)
+}
+
+priv fn build_about_page(css_url: str, gpu_js: str, wasm_url: str, canonical: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    embed_fluid_bg(wasm_url.clone(), "subdued", mut v)
+    v.div { v =>
+        v.class("pf-shell")
+        pf_shared.draw_navbar("about", mut v)
+        v.main_el { v =>
+            pf_shared.draw_about_content(mut v)
+        }
+        pf_shared.draw_footer(mut v)
+    }
+    let h = make_head(
+        "About & Dossier — Mahim Masrafi",
+        "Experience, ventures (Skybridge Digital, Wrist Orbit, Flan BD), education, and technical capabilities of C M Mahim Masrafi.",
+        canonical,
+        css_url,
+        gpu_js,
+        true,
+    )
+    web.Document.from_view(move h, v)
+}
+
+priv fn build_contact_page(css_url: str, gpu_js: str, wasm_url: str, canonical: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    embed_fluid_bg(wasm_url.clone(), "subdued", mut v)
+    v.div { v =>
+        v.class("pf-shell")
+        pf_shared.draw_navbar("contact", mut v)
+        v.main_el { v =>
+            v.island_client_only<web.NoMsg>(
+                web.IslandSpec {
+                    name: "contact",
+                    src: wasm_url.clone(),
+                    trigger: .Load,
+                    entry: "contact",
+                    resume: false,
+                },
+                { iv =>
+                    iv.div { iv =>
+                        iv.class("pf-page-pad")
+                        iv.div { iv =>
+                            iv.class("pf-container")
+                            iv.h1 { iv => iv.class("pf-display-h1"); iv.text("Get in Touch") }
+                        }
+                    }
+                },
+            )
+        }
+        pf_shared.draw_footer(mut v)
+    }
+    let h = make_head(
+        "Contact — Mahim Masrafi",
+        "Reach out to C M Mahim Masrafi for full stack engineering, agency collaborations, or photography commissions.",
+        canonical,
+        css_url,
+        gpu_js,
+        true,
+    )
+    web.Document.from_view(move h, v)
+}
+
+priv fn build_not_found_page(css_url: str) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.main_el { v =>
+        v.class("pf-nf")
+        v.p { v => v.class("pf-nf__code"); v.text("404") }
+        v.h1 { v => v.text("This frame does not exist.") }
+        v.a("/") { v =>
+            v.class("pf-pill pf-pill--crimson pf-pill--lg")
+            v.text("RETURN HOME ←")
+        }
+    }
+    let h = make_head("404 — Mahim Masrafi", "Page not found.", "", css_url, "", false)
+    let d = web.Document.from_view(move h, v)
+    d.in_sitemap = false
+    d
+}
+
+pub fn main() -> () needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std.sys.IoError } {
+    let args = std.os.args()
+    let out_dir = if args.len() > 0u64 { args[0].clone() } else { "dist" }
+
+    let site = web_build.Site.new(out_dir)
+    site.origin = pf_shared.SITE_ORIGIN
+    site.public_dir = "public"
+    site.runtime_file = ".blood-web/js/blood-dom.min.js"
+    site.emit_cf_headers = false
+
+    let css_files: [str; 3] = ["styles/tokens.css", "styles/layout.css", "styles/motion.css"]
+    let css_url = site.add_css_bundle("portfolio.css", css_files)?
+    let gpu_js = site.add_asset("blood-gpu.min.js", ".blood-web/js/blood-gpu.min.js")?
+    let wasm_url = site.add_asset("portfolio.wasm", "target/portfolio.wasm")?
+
+    site.add_page("/", build_home_page(css_url.clone(), gpu_js.clone(), wasm_url.clone(), site.canonical("/")))
+    site.add_page("/projects/", build_projects_page(css_url.clone(), gpu_js.clone(), wasm_url.clone(), site.canonical("/projects/")))
+    site.add_page("/gallery/", build_gallery_page(css_url.clone(), gpu_js.clone(), wasm_url.clone(), site.canonical("/gallery/")))
+    site.add_page("/about/", build_about_page(css_url.clone(), gpu_js.clone(), wasm_url.clone(), site.canonical("/about/")))
+    site.add_page("/contact/", build_contact_page(css_url.clone(), gpu_js.clone(), wasm_url.clone(), site.canonical("/contact/")))
+    site.add_page("/404.html", build_not_found_page(css_url.clone()))
+
+    let rep = site.build()?
+    std.sys.Stdio.write_out(rep.format_table())?
+    ()
+}

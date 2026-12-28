@@ -1,0 +1,223 @@
+/// Interactive Contact Concierge island (`entry: "contact"`) posting directly to EmailJS REST API.
+namespace pf_app
+
+priv const CT_REQ_SEND: u32 = 21u32
+
+@derive(Copy, Eq, Show)
+pub enum CtStatus {
+    Idle
+    Sending
+    Sent
+    Failed
+}
+
+@derive(Copy, Eq, Show)
+pub enum CtMsg {
+    SetName
+    SetEmail
+    SetMessage
+    Submit
+    PtrMove
+}
+
+pub struct CtState {
+    pub name: str
+    pub email: str
+    pub message: str
+    pub status: CtStatus
+    pub note: str
+}
+
+pub fn ct_new(_init: str) -> CtState {
+    CtState {
+        name: "",
+        email: "",
+        message: "",
+        status: .Idle,
+        note: "",
+    }
+}
+
+pub fn ct_init(mut _s: CtState, mut _cmds: web.Cmds<CtMsg>) {}
+
+priv fn json_esc(s: str) -> str {
+    let out = std.bytes.Bytes.with_capacity(s.len() + 8u64)
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == '"' { out.push_str("\\\"") }
+        else if b == '\\' { out.push_str("\\\\") }
+        else if b == '\n' { out.push_str("\\n") }
+        else if b == '\r' { out.push_str("\\r") }
+        else if b == '\t' { out.push_str("\\t") }
+        else { out.push_byte(b) }
+    }
+    std.text.from_utf8_lossy(out.view_of())
+}
+
+pub fn ct_draw(s: CtState, mut v: web.View<CtMsg>) {
+    let socials = pf_shared.social_links()
+    let sending = s.status is .Sending
+
+    v.div { v =>
+        v.class("pf-page-pad")
+        v.on_pointer_move(.PtrMove)
+        v.div { v =>
+            v.class("pf-container")
+            v.div { v =>
+                v.class("pf-contact-grid")
+
+                v.div { v =>
+                    v.p { v => v.class("pf-eyebrow"); v.text("CONCIERGE // DIRECT LINE") }
+                    v.h1 { v =>
+                        v.class("pf-display-h1")
+                        v.text("Get in ")
+                        v.em { v => v.text("Touch.") }
+                    }
+                    v.p { v =>
+                        v.class("pf-lead")
+                        v.text("Have an ambitious product, brand platform, or visual story in mind? Send a message directly — delivered straight from Blood WebAssembly.")
+                    }
+                    v.div { v =>
+                        v.class("pf-page-hero__actions")
+                        v.button { v =>
+                            v.type_attr("button")
+                            v.class("pf-pill pf-pill--gold")
+                            v.client_copy(pf_shared.OWNER_EMAIL, "EMAIL COPIED")
+                            v.text("COPY MAHIMMASRAFI04@GMAIL.COM")
+                        }
+                    }
+                    v.div { v =>
+                        v.class("pf-social-cards")
+                        for i in 0..socials.len() {
+                            let sc = socials[i]
+                            v.a(sc.url) { v =>
+                                v.target_blank()
+                                v.class("pf-social-card")
+                                v.span { v => v.class("pf-mono-idx"); v.text(sc.platform) }
+                                v.span { v => v.class("pf-mono-gold"); v.text("${sc.handle} ↗") }
+                            }
+                        }
+                    }
+                }
+
+                v.form { v =>
+                    v.class("pf-contact-form")
+                    v.on_submit(.Submit)
+
+                    v.div { v =>
+                        v.class("pf-field")
+                        v.label { v => v.attr("for", "ct-name"); v.text("Your Name") }
+                        v.input { v =>
+                            v.id("ct-name")
+                            v.type_attr("text")
+                            v.placeholder("Ada Lovelace")
+                            v.value_prop(s.name)
+                            v.required(true)
+                            v.on_input(.SetName)
+                        }
+                    }
+
+                    v.div { v =>
+                        v.class("pf-field")
+                        v.label { v => v.attr("for", "ct-email"); v.text("Your Email") }
+                        v.input { v =>
+                            v.id("ct-email")
+                            v.type_attr("email")
+                            v.placeholder("ada@domain.com")
+                            v.value_prop(s.email)
+                            v.required(true)
+                            v.on_input(.SetEmail)
+                        }
+                    }
+
+                    v.div { v =>
+                        v.class("pf-field")
+                        v.label { v => v.attr("for", "ct-msg"); v.text("Project Brief / Message") }
+                        v.textarea { v =>
+                            v.id("ct-msg")
+                            v.attr("rows", "5")
+                            v.placeholder("Tell me about what we are building...")
+                            v.value_prop(s.message)
+                            v.required(true)
+                            v.on_input(.SetMessage)
+                        }
+                    }
+
+                    if !s.note.is_empty() {
+                        let st_cls = if s.status is .Sent { "pf-status pf-status--ok" } else { "pf-status pf-status--err" }
+                        v.div { v =>
+                            v.class(st_cls)
+                            v.text(s.note)
+                        }
+                    }
+
+                    v.button { v =>
+                        v.type_attr("submit")
+                        v.class("pf-pill pf-pill--crimson pf-pill--lg")
+                        v.disabled(sending)
+                        v.text(if sending { "TRANSMITTING..." } else { "SEND MESSAGE ↗" })
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn ct_on(mut s: CtState, move msg: CtMsg, ev: web.Event, mut cmds: web.Cmds<CtMsg>) -> bool {
+    match msg {
+        .SetName => { s.name = ev.value.clone(); false }
+        .SetEmail => { s.email = ev.value.clone(); false }
+        .SetMessage => { s.message = ev.value.clone(); false }
+        .PtrMove => {
+            let pe = web.PointerEvent.parse(ev.value)
+            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
+            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
+            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},0")
+            false
+        }
+        .Submit => {
+            cmds.prevent_default()
+            if s.name.trim().is_empty() || s.email.trim().is_empty() || s.message.trim().is_empty() {
+                s.status = .Failed
+                s.note = "Please fill in your name, email, and message."
+                return true
+            }
+            s.status = .Sending
+            s.note = ""
+            let req = web.FetchReq.new("POST", "https://api.emailjs.com/api/v1.0/email/send")
+            req.header("Content-Type", "application/json")
+            let n_esc = json_esc(s.name)
+            let e_esc = json_esc(s.email)
+            let m_esc = json_esc(s.message)
+            req.body = "{\"service_id\":\"${pf_shared.EMAILJS_SERVICE}\",\"template_id\":\"${pf_shared.EMAILJS_TEMPLATE}\",\"user_id\":\"${pf_shared.EMAILJS_PUBLIC_KEY}\",\"template_params\":{\"name\":\"${n_esc}\",\"email\":\"${e_esc}\",\"message\":\"${m_esc}\"}}"
+            cmds.fetch(CT_REQ_SEND, req)
+            cmds.broadcast("ptr", "0.500,0.500,1")
+            true
+        }
+    }
+}
+
+pub fn ct_notify(mut s: CtState, kind: u32, req_id: u32, payload: str, mut _cmds: web.Cmds<CtMsg>) -> bool {
+    let ev = web.HostEvent.decode(kind, req_id, payload)
+    match ev {
+        .FetchOk(_, reply) => {
+            if reply.status >= 200u32 && reply.status < 300u32 {
+                s.status = .Sent
+                s.note = "Message transmitted successfully. I will reply shortly."
+                s.name = ""
+                s.email = ""
+                s.message = ""
+            } else {
+                s.status = .Failed
+                s.note = "Delivery returned HTTP ${reply.status}. You can also email mahimmasrafi04@gmail.com directly."
+            }
+            true
+        }
+        .FetchErr(_, _) => {
+            s.status = .Failed
+            s.note = "Network error while sending. Please email mahimmasrafi04@gmail.com directly."
+            true
+        }
+        _ => false,
+    }
+}

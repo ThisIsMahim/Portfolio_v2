@@ -1,0 +1,16 @@
+Workspace {
+    members: [
+        ".blood-web/pkg/web",
+        ".blood-web/pkg/web_build",
+        "shared",
+        "app",
+        "builder",
+    ]
+    default: [
+        ".blood-web/pkg/web",
+        ".blood-web/pkg/web_build",
+        "shared",
+        "app",
+        "builder",
+    ]
+}

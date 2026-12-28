@@ -1,0 +1,371 @@
+/// Canonical portfolio dataset for C M Mahim Masrafi — shared between SSR builder and WASM islands.
+namespace pf_shared
+
+pub const SITE_ORIGIN: str = "https://mahimmasrafi.vercel.app"
+pub const OWNER_NAME: str = "Mahim Masrafi"
+pub const OWNER_EMAIL: str = "mahimmasrafi04@gmail.com"
+pub const OWNER_LOCATION: str = "Dhaka, Bangladesh"
+pub const CV_URL: str = "/assets/CV-of-mahim-masrafi.pdf"
+
+pub const EMAILJS_SERVICE: str = "service_f8hfjnh"
+pub const EMAILJS_TEMPLATE: str = "template_xo9hty5"
+pub const EMAILJS_PUBLIC_KEY: str = "SsfFM7R4vPKjTjU8K"
+
+pub struct Project {
+    pub index: str
+    pub slug: str
+    pub title: str
+    pub subtitle: str
+    pub category: str
+    pub category_slug: str
+    pub tags: str
+    pub description: str
+    pub image: str
+    pub live_url: str
+    pub github_url: str
+    pub is_private: bool
+    pub featured: bool
+}
+
+pub struct Photo {
+    pub index: str
+    pub title: str
+    pub category: str
+    pub thumb: str
+    pub full: str
+    pub aspect: str
+    pub meta: str
+}
+
+pub struct TimelineEntry {
+    pub period: str
+    pub role: str
+    pub org: str
+    pub detail: str
+}
+
+pub struct SkillGroup {
+    pub title: str
+    pub index: str
+    pub items: Vec<SkillItem>
+}
+
+pub struct SkillItem {
+    pub name: str
+    pub level: u32
+}
+
+pub struct SocialLink {
+    pub platform: str
+    pub handle: str
+    pub url: str
+}
+
+pub fn all_projects() -> Vec<Project> {
+    [
+        Project {
+            index: "01",
+            slug: "papermanbd",
+            title: "Papermanbd",
+            subtitle: "Artisanal Notebook E-Commerce Platform",
+            category: "E-Commerce",
+            category_slug: "ecommerce",
+            tags: "E-COMMERCE · ADMIN DASHBOARD · FULL STACK",
+            description: "Premium e-commerce storefront for high-craft notebooks, engineered with a real-time inventory management dashboard and high-conversion checkout flow.",
+            image: "/assets/projects/papermanbd.webp",
+            live_url: "https://papermanbd.com",
+            github_url: "",
+            is_private: true,
+            featured: true,
+        },
+        Project {
+            index: "02",
+            slug: "resumeguru",
+            title: "ResumeGuru",
+            subtitle: "AI-Powered Career & Resume Studio",
+            category: "SaaS & AI",
+            category_slug: "saas",
+            tags: "SAAS · AI · REAL-TIME PREVIEW",
+            description: "Modern AI resume builder transforming the career workflow with live split-screen typesetting, ATS optimization, and instant multi-format PDF export.",
+            image: "/assets/projects/resumeguru.webp",
+            live_url: "https://resume-guru.vercel.app",
+            github_url: "https://github.com/ThisIsMahim/Resume-guru",
+            is_private: false,
+            featured: true,
+        },
+        Project {
+            index: "03",
+            slug: "facefusion",
+            title: "FaceFusion",
+            subtitle: "Real-Time Biometric & Emotion ML",
+            category: "SaaS & AI",
+            category_slug: "saas",
+            tags: "TENSORFLOW.JS · COMPUTER VISION · AI",
+            description: "Browser-native machine learning web app performing real-time facial landmark detection, emotion analysis, and liveness anti-spoofing.",
+            image: "/assets/projects/facefusion.webp",
+            live_url: "https://face-recognition-app-opal.vercel.app/",
+            github_url: "https://github.com/ThisIsMahim/Face-Recognition-App",
+            is_private: false,
+            featured: true,
+        },
+        Project {
+            index: "04",
+            slug: "life-on-titan",
+            title: "Life on Titan",
+            subtitle: "Interactive 3D Planetary Exploration",
+            category: "3D & WebGL",
+            category_slug: "3d",
+            tags: "THREE.JS · WEBGL · AI NARRATION",
+            description: "Immersive 3D educational experience exploring astrobiology on Saturn's moon Titan with interactive orbital models and AI-driven narration.",
+            image: "/assets/projects/titan.webp",
+            live_url: "https://life-on-titan.vercel.app",
+            github_url: "https://github.com/ThisIsMahim/life-on-titan",
+            is_private: false,
+            featured: true,
+        },
+        Project {
+            index: "05",
+            slug: "eyegearsbd",
+            title: "EyegearsBD",
+            subtitle: "Boutique Eyewear Commerce & Ops",
+            category: "E-Commerce",
+            category_slug: "ecommerce",
+            tags: "E-COMMERCE · INVENTORY OPS · NEXT.JS",
+            description: "Sophisticated eyewear retail experience paired with an integrated operations panel for live catalog, order fulfillment, and customer insights.",
+            image: "/assets/projects/eyegearsbd.webp",
+            live_url: "https://eyegearsbd.com",
+            github_url: "",
+            is_private: true,
+            featured: false,
+        },
+        Project {
+            index: "06",
+            slug: "travelexa",
+            title: "Travelexa",
+            subtitle: "Luxury Travel & Booking Platform",
+            category: "Commercial",
+            category_slug: "commercial",
+            tags: "TRAVEL · BOOKING ENGINE · UI/UX",
+            description: "Conversion-focused travel agency platform featuring curated flight and hotel discovery with editorial destination storytelling.",
+            image: "/assets/projects/travelexa.webp",
+            live_url: "https://travelexa.vercel.app",
+            github_url: "https://github.com/ThisIsMahim/travelexa_MVP",
+            is_private: false,
+            featured: false,
+        },
+        Project {
+            index: "07",
+            slug: "depotax",
+            title: "Depotax",
+            subtitle: "Advisory & Lead-Generation System",
+            category: "Commercial",
+            category_slug: "commercial",
+            tags: "FINTECH ADVISORY · LEAD GEN · DESIGN",
+            description: "Modern tax consultancy web platform engineered for trust, clarity, and automated client intake funnels.",
+            image: "/assets/projects/depotax.webp",
+            live_url: "https://depotax-mvp-seven.vercel.app/",
+            github_url: "https://github.com/ThisIsMahim/depotax-mvp",
+            is_private: false,
+            featured: false,
+        },
+        Project {
+            index: "08",
+            slug: "upp-campus",
+            title: "UPP Campus",
+            subtitle: "University Social & Community Network",
+            category: "Social",
+            category_slug: "social",
+            tags: "SOCIAL PLATFORM · REAL-TIME · PROFILES",
+            description: "Bespoke campus social network connecting university students with real-time notifications, rich member profiles, and community feeds.",
+            image: "/assets/projects/uppcampus.webp",
+            live_url: "https://upp-campus.vercel.app",
+            github_url: "https://github.com/ThisIsMahim/Upp-campus",
+            is_private: false,
+            featured: false,
+        },
+    ]
+}
+
+pub fn all_photos() -> Vec<Photo> {
+    [
+        Photo {
+            index: "01",
+            title: "The Paddy Field",
+            category: "Landscape",
+            thumb: "/assets/gallery/thumb-gallery1.webp",
+            full: "/assets/gallery/gallery1.webp",
+            aspect: "wide",
+            meta: "f/4.0 · 1/640s · ISO 100",
+        },
+        Photo {
+            index: "02",
+            title: "Sunflower Valley",
+            category: "Nature",
+            thumb: "/assets/gallery/thumb-gallery2.webp",
+            full: "/assets/gallery/gallery2.webp",
+            aspect: "wide",
+            meta: "f/2.8 · 1/1000s · ISO 100",
+        },
+        Photo {
+            index: "03",
+            title: "Portrait Study",
+            category: "Portrait",
+            thumb: "/assets/gallery/thumb-gallery7.webp",
+            full: "/assets/gallery/gallery7.webp",
+            aspect: "tall",
+            meta: "f/1.8 · 1/250s · ISO 200",
+        },
+        Photo {
+            index: "04",
+            title: "The Great Catch",
+            category: "Documentary",
+            thumb: "/assets/gallery/thumb-gallery4.webp",
+            full: "/assets/gallery/gallery4.webp",
+            aspect: "standard",
+            meta: "f/3.5 · 1/500s · ISO 160",
+        },
+        Photo {
+            index: "05",
+            title: "The Boat",
+            category: "River Study",
+            thumb: "/assets/gallery/thumb-gallery3.webp",
+            full: "/assets/gallery/gallery3.webp",
+            aspect: "wide",
+            meta: "f/2.8 · 1/320s · ISO 200",
+        },
+        Photo {
+            index: "06",
+            title: "The Light of Knowledge",
+            category: "Night",
+            thumb: "/assets/gallery/thumb-gallery6.webp",
+            full: "/assets/gallery/gallery6.webp",
+            aspect: "tall",
+            meta: "f/1.8 · 1/60s · ISO 800",
+        },
+        Photo {
+            index: "07",
+            title: "Urban Life",
+            category: "Street",
+            thumb: "/assets/gallery/thumb-gallery8.webp",
+            full: "/assets/gallery/gallery8.webp",
+            aspect: "standard",
+            meta: "f/2.0 · 1/400s · ISO 400",
+        },
+        Photo {
+            index: "08",
+            title: "Looking for the Stars",
+            category: "Astrophotography",
+            thumb: "/assets/gallery/thumb-gallery5.webp",
+            full: "/assets/gallery/gallery5.webp",
+            aspect: "wide",
+            meta: "f/2.0 · 15s · ISO 1600",
+        },
+    ]
+}
+
+pub fn experience_entries() -> Vec<TimelineEntry> {
+    [
+        TimelineEntry {
+            period: "APR 2024 — DEC 2025",
+            role: "Front End Developer",
+            org: "Softenginelab",
+            detail: "Architected responsive production interfaces, interactive motion systems, and component libraries for client web applications.",
+        },
+    ]
+}
+
+pub fn venture_entries() -> Vec<TimelineEntry> {
+    [
+        TimelineEntry {
+            period: "OCT 2025 — PRESENT",
+            role: "Co-Founder & CEO",
+            org: "Skybridge Digital",
+            detail: "Leading a full-service web development and digital marketing agency crafting high-conversion platforms and growth engines.",
+        },
+        TimelineEntry {
+            period: "MAR 2025 — PRESENT",
+            role: "Co-Founder",
+            org: "Wrist Orbit",
+            detail: "Built and scaled an online wristwatch retail brand with curated product presentation and digital acquisition.",
+        },
+        TimelineEntry {
+            period: "OCT 2024 — PRESENT",
+            role: "Co-Founder",
+            org: "Flan BD",
+            detail: "Co-founded and operating an online personalized gifting brand delivering curated customer experiences across Bangladesh.",
+        },
+    ]
+}
+
+pub fn education_entries() -> Vec<TimelineEntry> {
+    [
+        TimelineEntry {
+            period: "EXPECTED 2027",
+            role: "B.Sc. in Computer Science & Engineering",
+            org: "Mymensingh Engineering College",
+            detail: "Mymensingh, Bangladesh · Current GPA 3.51 / 4.00",
+        },
+        TimelineEntry {
+            period: "COMPLETED",
+            role: "Higher Secondary Certificate (HSC)",
+            org: "Rajuk Uttara Model College",
+            detail: "Dhaka, Bangladesh · GPA 5.00 / 5.00",
+        },
+    ]
+}
+
+pub fn skill_groups() -> Vec<SkillGroup> {
+    [
+        SkillGroup {
+            index: "01",
+            title: "Frontend & Creative Tech",
+            items: [
+                SkillItem { name: "React / Next.js", level: 92u32 },
+                SkillItem { name: "TypeScript & JavaScript", level: 95u32 },
+                SkillItem { name: "HTML5 / Modern CSS", level: 100u32 },
+                SkillItem { name: "Three.js / WebGL2", level: 84u32 },
+                SkillItem { name: "Blood / WebAssembly", level: 82u32 },
+            ],
+        },
+        SkillGroup {
+            index: "02",
+            title: "Systems & Engineering",
+            items: [
+                SkillItem { name: "Node.js & APIs", level: 80u32 },
+                SkillItem { name: "Responsive Architecture", level: 100u32 },
+                SkillItem { name: "Git / GitHub Workflows", level: 92u32 },
+                SkillItem { name: "Problem Solving & DSA", level: 95u32 },
+            ],
+        },
+        SkillGroup {
+            index: "03",
+            title: "Visual Direction & Growth",
+            items: [
+                SkillItem { name: "Editorial Photography", level: 94u32 },
+                SkillItem { name: "UI / UX Design", level: 90u32 },
+                SkillItem { name: "Digital Marketing & Growth", level: 88u32 },
+                SkillItem { name: "Brand & Venture Strategy", level: 86u32 },
+            ],
+        },
+    ]
+}
+
+pub fn social_links() -> Vec<SocialLink> {
+    [
+        SocialLink {
+            platform: "GitHub",
+            handle: "@ThisIsMahim",
+            url: "https://github.com/ThisIsMahim",
+        },
+        SocialLink {
+            platform: "LinkedIn",
+            handle: "C M Mahim Masrafi",
+            url: "https://www.linkedin.com/in/c-m-mahim-masrafi-84b623223/",
+        },
+        SocialLink {
+            platform: "Instagram",
+            handle: "@cm_mahim_masrafi_",
+            url: "https://www.instagram.com/cm_mahim_masrafi_/",
+        },
+    ]
+}

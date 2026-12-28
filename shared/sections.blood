@@ -1,0 +1,346 @@
+/// Pure editorial page sections shared across SSR pages and interactive WASM islands.
+namespace pf_shared
+
+pub fn draw_marquee<Msg>(mut v: web.View<Msg>) {
+    v.section { v =>
+        v.class("pf-marquee")
+        v.aria_hidden()
+        v.div { v =>
+            v.class("pf-marquee__track")
+            for _rep in 0..2u64 {
+                v.div { v =>
+                    v.class("pf-marquee__group")
+                    v.span { v => v.text("FULL STACK ENGINEERING") }
+                    v.span { v => v.class("pf-marquee__sep"); v.text("✦") }
+                    v.span { v => v.text("SKYBRIDGE DIGITAL") }
+                    v.span { v => v.class("pf-marquee__sep"); v.text("✦") }
+                    v.span { v => v.text("WEBGL2 & BLOOD WASM") }
+                    v.span { v => v.class("pf-marquee__sep"); v.text("✦") }
+                    v.span { v => v.text("EDITORIAL PHOTOGRAPHY") }
+                    v.span { v => v.class("pf-marquee__sep"); v.text("✦") }
+                    v.span { v => v.text("AI & 3D EXPERIENCES") }
+                    v.span { v => v.class("pf-marquee__sep"); v.text("✦") }
+                    v.span { v => v.text("SOFTENGINELAB") }
+                    v.span { v => v.class("pf-marquee__sep"); v.text("✦") }
+                }
+            }
+        }
+    }
+}
+
+pub fn draw_project_card<Msg>(p: Project, offset: bool, mut v: web.View<Msg>) {
+    let _ = v.open("article")
+    v.class(if offset { "pf-work-card pf-work-card--offset" } else { "pf-work-card" })
+    v.data("category", p.category_slug)
+
+    let _ = v.open("a")
+    v.attr("href", p.live_url)
+    v.target_blank()
+    v.class("pf-work-card__media")
+    v.aria_label("Open live demo of ${p.title}")
+    v.img(p.image, p.title) { v =>
+        v.attr("loading", "lazy")
+        v.attr("decoding", "async")
+    }
+    v.div { v =>
+        v.class("pf-work-card__overlay")
+        v.span { v =>
+            v.class("pf-work-card__badge")
+            v.text("VIEW CASE ↗")
+        }
+    }
+    v.close()
+
+    let _ = v.open("div")
+    v.class("pf-work-card__body")
+    let _ = v.open("div")
+    v.class("pf-work-card__meta")
+    let _ = v.open("span"); v.class("pf-work-card__idx"); v.text("${p.index} / ${p.title}"); v.close()
+    let _ = v.open("span"); v.class("pf-work-card__cat"); v.text(p.category); v.close()
+    v.close()
+    let _ = v.open("h3"); v.class("pf-work-card__title"); v.text(p.subtitle); v.close()
+    let _ = v.open("p"); v.class("pf-work-card__tags"); v.text(p.tags); v.close()
+    let _ = v.open("p"); v.class("pf-work-card__desc"); v.text(p.description); v.close()
+
+    let _ = v.open("div")
+    v.class("pf-work-card__actions")
+    let _ = v.open("a")
+    v.attr("href", p.live_url)
+    v.target_blank()
+    v.class("pf-chip pf-chip--live")
+    v.text("LIVE DEMO ↗")
+    v.close()
+    if p.is_private {
+        let _ = v.open("span")
+        v.class("pf-chip pf-chip--private")
+        v.text("PRIVATE BUILD")
+        v.close()
+    } else {
+        let _ = v.open("a")
+        v.attr("href", p.github_url)
+        v.target_blank()
+        v.class("pf-chip pf-chip--ghost")
+        v.text("GITHUB ↗")
+        v.close()
+    }
+    v.close()
+    v.close()
+    v.close()
+}
+
+pub fn draw_home_featured_works(mut v: web.View<web.NoMsg>) {
+    let projects = all_projects()
+    v.section { v =>
+        v.id("featured-works")
+        v.class("pf-section pf-section--works")
+        v.div { v =>
+            v.class("pf-container")
+
+            v.div { v =>
+                v.class("pf-section-head")
+                v.div { v =>
+                    v.p { v => v.class("pf-eyebrow"); v.text("01 // SELECTED WORKS") }
+                    v.h2 { v =>
+                        v.class("pf-display-h2")
+                        v.text("Engineered for ")
+                        v.em { v => v.text("velocity & craft.") }
+                    }
+                }
+                v.a("/projects/") { v =>
+                    v.class("pf-pill pf-pill--gold")
+                    v.text("EXPLORE ALL 08 WORKS →")
+                }
+            }
+
+            v.div { v =>
+                v.class("pf-works-grid")
+                let shown: u64 = 0u64
+                for i in 0..projects.len() {
+                    if projects[i].featured {
+                        draw_project_card(projects[i], (shown % 2u64) == 1u64, mut v)
+                        shown += 1u64
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn draw_home_darkroom_peek(mut v: web.View<web.NoMsg>) {
+    let photos = all_photos()
+    v.section { v =>
+        v.class("pf-section pf-section--darkroom")
+        v.div { v =>
+            v.class("pf-container")
+
+            v.div { v =>
+                v.class("pf-section-head")
+                v.div { v =>
+                    v.p { v => v.class("pf-eyebrow"); v.text("02 // VISUALIST ARCHIVE") }
+                    v.h2 { v =>
+                        v.class("pf-display-h2")
+                        v.text("Through the ")
+                        v.em { v => v.text("Lens.") }
+                    }
+                }
+                v.a("/gallery/") { v =>
+                    v.class("pf-pill pf-pill--gold")
+                    v.text("ENTER DARKROOM (08) →")
+                }
+            }
+
+            v.div { v =>
+                v.class("pf-peek-grid")
+                for i in 0..4u64 {
+                    if i < photos.len() {
+                        let ph = photos[i]
+                        v.a("/gallery/") { v =>
+                            v.class("pf-frame-card")
+                            v.div { v =>
+                                v.class("pf-frame-card__img-wrap")
+                                v.span { v => v.class("pf-vf pf-vf--tl"); v.aria_hidden() }
+                                v.span { v => v.class("pf-vf pf-vf--tr"); v.aria_hidden() }
+                                v.span { v => v.class("pf-vf pf-vf--bl"); v.aria_hidden() }
+                                v.span { v => v.class("pf-vf pf-vf--br"); v.aria_hidden() }
+                                v.img(ph.thumb, ph.title) { v =>
+                                    v.attr("loading", "lazy")
+                                    v.attr("decoding", "async")
+                                }
+                                v.span { v => v.class("pf-frame-card__pill"); v.text("OPEN FRAME") }
+                            }
+                            v.div { v =>
+                                v.class("pf-frame-card__cap")
+                                v.span { v => v.class("pf-mono-idx"); v.text("${ph.index} / ${ph.title}") }
+                                v.span { v => v.class("pf-mono-muted"); v.text(ph.category) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn draw_home_manifesto(mut v: web.View<web.NoMsg>) {
+    v.section { v =>
+        v.class("pf-section pf-section--manifesto")
+        v.div { v =>
+            v.class("pf-container pf-manifesto-grid")
+            v.div { v =>
+                v.class("pf-manifesto__left")
+                v.p { v => v.class("pf-eyebrow"); v.text("03 // DOSSIER") }
+                v.h2 { v =>
+                    v.class("pf-display-h2")
+                    v.text("Code as ")
+                    v.em { v => v.text("architecture.") }
+                    v.br()
+                    v.text("Light as ")
+                    v.em { v => v.text("narrative.") }
+                }
+            }
+            v.div { v =>
+                v.class("pf-manifesto__right")
+                v.p { v =>
+                    v.class("pf-lead")
+                    v.text("I am C M Mahim Masrafi — Full Stack Developer, Founder & CEO of Skybridge Digital, and visual storyteller based in Dhaka. I architect high-performance web systems, AI tools, and interactive 3D experiences that bridge engineering rigor with unforgettable design.")
+                }
+                v.div { v =>
+                    v.class("pf-stats-row")
+                    v.div { v =>
+                        v.class("pf-stat")
+                        v.span { v => v.class("pf-stat__num"); v.text("03") }
+                        v.span { v => v.class("pf-stat__label"); v.text("VENTURES FOUNDED") }
+                    }
+                    v.div { v =>
+                        v.class("pf-stat")
+                        v.span { v => v.class("pf-stat__num"); v.text("08+") }
+                        v.span { v => v.class("pf-stat__label"); v.text("SHIPPED PLATFORMS") }
+                    }
+                    v.div { v =>
+                        v.class("pf-stat")
+                        v.span { v => v.class("pf-stat__num"); v.text("60") }
+                        v.span { v => v.class("pf-stat__label"); v.text("FPS WEBGL2 BLOOD") }
+                    }
+                }
+                v.a("/about/") { v =>
+                    v.class("pf-pill pf-pill--gold")
+                    v.text("READ FULL DOSSIER →")
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_timeline_list(title: str, eyebrow: str, items: Vec<TimelineEntry>, mut v: web.View<web.NoMsg>) {
+    v.section { v =>
+        v.class("pf-dossier-block")
+        v.div { v =>
+            v.class("pf-dossier-block__head")
+            v.p { v => v.class("pf-eyebrow"); v.text(eyebrow) }
+            v.h2 { v => v.class("pf-dossier-h2"); v.text(title) }
+        }
+        v.div { v =>
+            v.class("pf-timeline")
+            for i in 0..items.len() {
+                let it = items[i]
+                v.article { v =>
+                    v.class("pf-timeline__item")
+                    v.span { v => v.class("pf-timeline__period"); v.text(it.period) }
+                    v.div { v =>
+                        v.class("pf-timeline__content")
+                        v.h3 { v => v.class("pf-timeline__role"); v.text(it.role) }
+                        v.p { v => v.class("pf-timeline__org"); v.text(it.org) }
+                        v.p { v => v.class("pf-timeline__detail"); v.text(it.detail) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn draw_about_content(mut v: web.View<web.NoMsg>) {
+    let groups = skill_groups()
+    v.div { v =>
+        v.class("pf-page-pad")
+        v.div { v =>
+            v.class("pf-container")
+
+            v.section { v =>
+                v.class("pf-page-hero")
+                v.p { v => v.class("pf-eyebrow"); v.text("DOSSIER // C M MAHIM MASRAFI") }
+                v.h1 { v =>
+                    v.class("pf-display-h1")
+                    v.text("Engineering ")
+                    v.em { v => v.text("precision,") }
+                    v.br()
+                    v.text("visual ")
+                    v.em { v => v.text("resonance.") }
+                }
+                v.p { v =>
+                    v.class("pf-lead pf-lead--wide")
+                    v.text("A passionate Full Stack Developer, Founder, and Digital Marketer specializing in scalable web platforms, AI-driven SaaS, interactive 3D graphics, and conversion-focused digital strategy. Currently pursuing B.Sc. in Computer Science & Engineering while leading Skybridge Digital.")
+                }
+                v.div { v =>
+                    v.class("pf-page-hero__actions")
+                    v.a(CV_URL) { v =>
+                        v.class("pf-pill pf-pill--crimson pf-pill--lg")
+                        v.attr("download", "")
+                        v.text("DOWNLOAD FULL CV (PDF) ↓")
+                    }
+                    v.a("/contact/") { v =>
+                        v.class("pf-pill pf-pill--gold pf-pill--lg")
+                        v.text("INQUIRE FOR WORK ↗")
+                    }
+                }
+            }
+
+            draw_timeline_list("Work Experience", "01 // EXPERIENCE", experience_entries(), mut v)
+            draw_timeline_list("Entrepreneurship & Ventures", "02 // VENTURES", venture_entries(), mut v)
+            draw_timeline_list("Education", "03 // ACADEMIC", education_entries(), mut v)
+
+            v.section { v =>
+                v.class("pf-dossier-block")
+                v.div { v =>
+                    v.class("pf-dossier-block__head")
+                    v.p { v => v.class("pf-eyebrow"); v.text("04 // CAPABILITY MATRIX") }
+                    v.h2 { v => v.class("pf-dossier-h2"); v.text("Disciplines & Craft") }
+                }
+                v.div { v =>
+                    v.class("pf-skills-grid")
+                    for g_idx in 0..groups.len() {
+                        let g = groups[g_idx]
+                        v.div { v =>
+                            v.class("pf-skill-group")
+                            v.div { v =>
+                                v.class("pf-skill-group__head")
+                                v.span { v => v.class("pf-mono-idx"); v.text(g.index) }
+                                v.h3 { v => v.text(g.title) }
+                            }
+                            v.div { v =>
+                                v.class("pf-skill-list")
+                                for s_idx in 0..g.items.len() {
+                                    let sk = g.items[s_idx]
+                                    v.div { v =>
+                                        v.class("pf-skill-row")
+                                        v.div { v =>
+                                            v.class("pf-skill-row__top")
+                                            v.span { v => v.text(sk.name) }
+                                            v.span { v => v.class("pf-mono-gold"); v.text("${sk.level}%") }
+                                        }
+                                        v.div { v =>
+                                            v.class("pf-skill-bar")
+                                            v.div { v =>
+                                                v.class("pf-skill-bar__fill")
+                                                v.style_attr("--pct:${sk.level}%")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

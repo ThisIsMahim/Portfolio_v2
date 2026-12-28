@@ -1,0 +1,205 @@
+/// Interactive Darkroom Photography Gallery island (`entry: "gallery"`) with keyboard lightbox.
+namespace pf_app
+
+priv const GAL_REQ_KEY: u32 = 11u32
+
+@derive(Copy, Eq, Show)
+pub enum GalMsg {
+    Open(u64)
+    Close
+    Prev
+    Next
+    PtrMove
+    PtrDown
+}
+
+pub struct GalState {
+    pub active_idx: Option<u64>
+}
+
+pub fn gal_new(_init: str) -> GalState {
+    GalState { active_idx: .None }
+}
+
+pub fn gal_init(mut _s: GalState, mut cmds: web.Cmds<GalMsg>) {
+    cmds.subscribe(GAL_REQ_KEY, "keydown")
+    cmds.broadcast_sticky("persona", "visualist")
+}
+
+pub fn gal_draw(s: GalState, mut v: web.View<GalMsg>) {
+    let photos = pf_shared.all_photos()
+    v.div { v =>
+        v.class("pf-page-pad")
+        v.on_pointer_move(.PtrMove)
+        v.on_pointer_down(.PtrDown)
+
+        v.div { v =>
+            v.class("pf-container")
+
+            v.div { v =>
+                v.class("pf-section-head")
+                v.div { v =>
+                    v.p { v => v.class("pf-eyebrow"); v.text("VISUALIST ARCHIVE // 08 FRAMES · DHAKA") }
+                    v.h1 { v =>
+                        v.class("pf-display-h1")
+                        v.text("Through the ")
+                        v.em { v => v.text("Lens") }
+                    }
+                }
+                v.span { v =>
+                    v.class("pf-mono-muted")
+                    v.text("CANON EOS · CURATED STILLS · CLICK ANY FRAME")
+                }
+            }
+
+            v.div { v =>
+                v.class("pf-gallery-grid")
+                for i in 0..photos.len() {
+                    let ph = photos[i]
+                    let cls = if ph.aspect == "tall" { "pf-frame-card pf-frame-card--tall" } else { "pf-frame-card" }
+                    v.button { v =>
+                        v.type_attr("button")
+                        v.class(cls)
+                        v.aria_label("Inspect ${ph.title}")
+                        v.on_click(.Open(i))
+                        v.div { v =>
+                            v.class("pf-frame-card__img-wrap")
+                            v.span { v => v.class("pf-vf pf-vf--tl"); v.aria_hidden() }
+                            v.span { v => v.class("pf-vf pf-vf--tr"); v.aria_hidden() }
+                            v.span { v => v.class("pf-vf pf-vf--bl"); v.aria_hidden() }
+                            v.span { v => v.class("pf-vf pf-vf--br"); v.aria_hidden() }
+                            v.img(ph.thumb, ph.title) { v =>
+                                v.attr("loading", "lazy")
+                                v.attr("decoding", "async")
+                            }
+                            v.span { v => v.class("pf-frame-card__pill"); v.text("OPEN FRAME") }
+                        }
+                        v.div { v =>
+                            v.class("pf-frame-card__cap")
+                            v.span { v => v.class("pf-mono-idx"); v.text("${ph.index} / ${ph.title}") }
+                            v.span { v => v.class("pf-mono-muted"); v.text(ph.category) }
+                        }
+                    }
+                }
+            }
+        }
+
+        if s.active_idx is .Some(idx) {
+            if idx < photos.len() {
+                let ph = photos[idx]
+                v.div { v =>
+                    v.class("pf-lightbox")
+                    v.role("dialog")
+                    v.aria_label(ph.title)
+                    v.div { v =>
+                        v.class("pf-lightbox__panel")
+                        v.div { v =>
+                            v.class("pf-lightbox__top")
+                            v.span { v => v.class("pf-mono-gold"); v.text("${ph.index} / 08 · ${ph.title}") }
+                            v.button { v =>
+                                v.type_attr("button")
+                                v.class("pf-pill pf-pill--gold")
+                                v.on_click(.Close)
+                                v.text("CLOSE [ESC]")
+                            }
+                        }
+                        v.img(ph.full, ph.title) { v =>
+                            v.class("pf-lightbox__img")
+                        }
+                        v.div { v =>
+                            v.class("pf-lightbox__bar")
+                            v.span { v => v.class("pf-mono-muted"); v.text("${ph.category} · ${ph.meta}") }
+                            v.div { v =>
+                                v.class("pf-lightbox__nav")
+                                v.button { v =>
+                                    v.type_attr("button")
+                                    v.class("pf-pill pf-pill--gold")
+                                    v.on_click(.Prev)
+                                    v.text("← PREV")
+                                }
+                                v.button { v =>
+                                    v.type_attr("button")
+                                    v.class("pf-pill pf-pill--crimson")
+                                    v.on_click(.Next)
+                                    v.text("NEXT →")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn gal_on(mut s: GalState, move msg: GalMsg, ev: web.Event, mut cmds: web.Cmds<GalMsg>) -> bool {
+    let total = pf_shared.all_photos().len()
+    match msg {
+        .Open(i) => {
+            s.active_idx = .Some(i)
+            cmds.broadcast("ptr", "0.500,0.500,1")
+            true
+        }
+        .Close => {
+            s.active_idx = .None
+            true
+        }
+        .Prev => {
+            if s.active_idx is .Some(i) {
+                let next = if i == 0u64 { total - 1u64 } else { i - 1u64 }
+                s.active_idx = .Some(next)
+                return true
+            }
+            false
+        }
+        .Next => {
+            if s.active_idx is .Some(i) {
+                let next = if i + 1u64 >= total { 0u64 } else { i + 1u64 }
+                s.active_idx = .Some(next)
+                return true
+            }
+            false
+        }
+        .PtrMove => {
+            let pe = web.PointerEvent.parse(ev.value)
+            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
+            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
+            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},0")
+            false
+        }
+        .PtrDown => {
+            let pe = web.PointerEvent.parse(ev.value)
+            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
+            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
+            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},1")
+            false
+        }
+    }
+}
+
+pub fn gal_notify(mut s: GalState, kind: u32, req_id: u32, payload: str, mut _cmds: web.Cmds<GalMsg>) -> bool {
+    let ev = web.HostEvent.decode(kind, req_id, payload)
+    let total = pf_shared.all_photos().len()
+    match ev {
+        .WindowKey(_, k) => {
+            if s.active_idx is .Some(i) {
+                if k.key == "Escape" {
+                    s.active_idx = .None
+                    return true
+                }
+                if k.key == "ArrowLeft" {
+                    let next = if i == 0u64 { total - 1u64 } else { i - 1u64 }
+                    s.active_idx = .Some(next)
+                    return true
+                }
+                if k.key == "ArrowRight" {
+                    let next = if i + 1u64 >= total { 0u64 } else { i + 1u64 }
+                    s.active_idx = .Some(next)
+                    return true
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}

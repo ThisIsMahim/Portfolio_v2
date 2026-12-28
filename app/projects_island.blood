@@ -1,0 +1,138 @@
+/// Interactive Selected Works archive island (`entry: "projects"`) with live category filtering.
+namespace pf_app
+
+@derive(Copy, Eq, Show)
+pub enum ProjFilter {
+    All
+    Ecommerce
+    Commercial
+    Saas
+    Social
+    ThreeD
+}
+
+@derive(Copy, Eq, Show)
+pub enum ProjMsg {
+    Filter(ProjFilter)
+    PtrMove
+    PtrDown
+}
+
+pub struct ProjState {
+    pub filter: ProjFilter
+}
+
+pub fn proj_new(_init: str) -> ProjState {
+    ProjState { filter: .All }
+}
+
+pub fn proj_init(mut _s: ProjState, mut _cmds: web.Cmds<ProjMsg>) {}
+
+priv fn proj_matches(f: ProjFilter, slug: str) -> bool {
+    match f {
+        .All => true,
+        .Ecommerce => slug == "ecommerce",
+        .Commercial => slug == "commercial",
+        .Saas => slug == "saas",
+        .Social => slug == "social",
+        .ThreeD => slug == "3d",
+    }
+}
+
+priv fn draw_filter_btn(cur: ProjFilter, target: ProjFilter, label: str, mut v: web.View<ProjMsg>) {
+    v.button { v =>
+        v.type_attr("button")
+        v.class(if cur == target { "pf-filter-pill is-active" } else { "pf-filter-pill" })
+        v.on_click(.Filter(target))
+        v.text(label)
+    }
+}
+
+pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
+    let projects = pf_shared.all_projects()
+    v.div { v =>
+        v.class("pf-page-pad")
+        v.on_pointer_move(.PtrMove)
+        v.on_pointer_down(.PtrDown)
+
+        v.div { v =>
+            v.class("pf-container")
+
+            v.div { v =>
+                v.class("pf-section-head")
+                v.div { v =>
+                    v.p { v => v.class("pf-eyebrow"); v.text("ARCHIVE // 08 SELECTED WORKS") }
+                    v.h1 { v =>
+                        v.class("pf-display-h1")
+                        v.text("Selected ")
+                        v.em { v => v.text("Works") }
+                    }
+                }
+                v.div { v =>
+                    v.class("pf-filter-bar")
+                    v.role("tablist")
+                    v.aria_label("Filter projects by domain")
+                    draw_filter_btn(s.filter, .All, "ALL · 08", mut v)
+                    draw_filter_btn(s.filter, .Ecommerce, "E-COMMERCE · 02", mut v)
+                    draw_filter_btn(s.filter, .Commercial, "COMMERCIAL · 02", mut v)
+                    draw_filter_btn(s.filter, .Saas, "SAAS & AI · 02", mut v)
+                    draw_filter_btn(s.filter, .Social, "SOCIAL · 01", mut v)
+                    draw_filter_btn(s.filter, .ThreeD, "3D & WEBGL · 01", mut v)
+                }
+            }
+
+            v.div { v =>
+                v.class("pf-works-grid")
+                let shown: u64 = 0u64
+                for i in 0..projects.len() {
+                    if proj_matches(s.filter, projects[i].category_slug) {
+                        pf_shared.draw_project_card<ProjMsg>(projects[i], (shown % 2u64) == 1u64, mut v)
+                        shown += 1u64
+                    }
+                }
+            }
+
+            v.section { v =>
+                v.class("pf-more-banner")
+                v.p { v => v.class("pf-eyebrow"); v.text("OPEN SOURCE & EXPERIMENTS") }
+                v.h2 { v => v.text("And much more on GitHub.") }
+                v.p { v =>
+                    v.text("Beyond these featured builds, I explore mobile apps, WebGL shaders, developer tools, and experimental games.")
+                }
+                v.a("https://github.com/ThisIsMahim") { v =>
+                    v.target_blank()
+                    v.class("pf-pill pf-pill--crimson pf-pill--lg")
+                    v.text("EXPLORE @THISISMAHIM ON GITHUB ↗")
+                }
+            }
+        }
+    }
+}
+
+pub fn proj_on(mut s: ProjState, move msg: ProjMsg, ev: web.Event, mut cmds: web.Cmds<ProjMsg>) -> bool {
+    match msg {
+        .Filter(f) => {
+            s.filter = f
+            cmds.broadcast("ptr", "0.500,0.650,1")
+            true
+        }
+        .PtrMove => {
+            let pe = web.PointerEvent.parse(ev.value)
+            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
+            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
+            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},0")
+            false
+        }
+        .PtrDown => {
+            let pe = web.PointerEvent.parse(ev.value)
+            let w = if pe.width > 1.0 { pe.width } else { 1280.0 }
+            let h = if pe.height > 1.0 { pe.height } else { 720.0 }
+            cmds.broadcast("ptr", "${fmt_f32_3(pe.client_x / w)},${fmt_f32_3(1.0 - (pe.client_y / h))},1")
+            false
+        }
+    }
+}
+
+pub fn proj_notify(mut _s: ProjState, _kind: u32, _req_id: u32, _payload: str, mut _cmds: web.Cmds<ProjMsg>) -> bool {
+    false
+}

@@ -1,0 +1,9 @@
+target/
+dist/
+.blood/
+.blood-web/
+*.exe
+*.pdb
+*.wasm
+.DS_Store
+Thumbs.db
