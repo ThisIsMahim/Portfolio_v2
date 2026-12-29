@@ -1,16 +1,21 @@
-/// Global matte sticky navbar with real v1 logo and editorial footer (Option B).
+/// Seamless borderless navbar with larger v1 logo and editorial footer.
 namespace pf_shared
 
-priv fn draw_nav_link(num: str, href: str, label: str, active: bool, mut v: web.View<web.NoMsg>) {
+priv fn draw_nav_link(href: str, label: str, active: bool, mut v: web.View<web.NoMsg>) {
     v.a(href) { v =>
         v.class(if active { "pf-nav__link is-active" } else { "pf-nav__link" })
-        v.span { v => v.class("pf-nav__num"); v.text(num) }
         v.span { v => v.text(label) }
     }
 }
 
 pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
+    v.div { v =>
+        v.id("pf-scroll-thread")
+        v.class("pf-scroll-thread")
+        v.aria_hidden()
+    }
     v.header { v =>
+        v.id("pf-header")
         v.class("pf-header")
         v.div { v =>
             v.class("pf-header__inner")
@@ -20,26 +25,26 @@ pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
                 v.aria_label("Mahim Masrafi — Home")
                 v.img("/assets/logo-transparent.webp", "Mahim Masrafi") { v =>
                     v.class("pf-brand__logo")
-                    v.width_attr("44")
-                    v.height_attr("44")
+                    v.width_attr("64")
+                    v.height_attr("64")
                 }
             }
 
             v.nav { v =>
                 v.class("pf-nav")
                 v.aria_label("Primary")
-                draw_nav_link("01", "/projects/", "Works", active_route == "projects", mut v)
-                draw_nav_link("02", "/gallery/", "Gallery", active_route == "gallery", mut v)
-                draw_nav_link("03", "/about/", "About", active_route == "about", mut v)
-                draw_nav_link("04", "/contact/", "Contact", active_route == "contact", mut v)
+                draw_nav_link("/projects/", "Works", active_route == "projects", mut v)
+                draw_nav_link("/gallery/", "Gallery", active_route == "gallery", mut v)
+                draw_nav_link("/about/", "About", active_route == "about", mut v)
+                draw_nav_link("/contact/", "Contact", active_route == "contact", mut v)
             }
 
             v.div { v =>
                 v.class("pf-header__actions")
                 v.a(CV_URL) { v =>
-                    v.class("pf-pill pf-pill--ghost")
+                    v.class("pf-nav__cv")
                     v.attr("download", "")
-                    v.text("CV ↓")
+                    v.text("Resume ↓")
                 }
                 v.a("mailto:mahimmasrafi04@gmail.com?subject=Project%20Inquiry") { v =>
                     v.class("pf-pill pf-pill--ivory")
@@ -57,26 +62,21 @@ pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
         }
 
         v.div { v =>
-            v.id("pf-scroll-thread")
-            v.class("pf-scroll-thread")
-            v.aria_hidden()
-        }
-        v.div { v =>
             v.id("pf-mobile-drawer")
             v.class("pf-mobile-drawer")
             v.nav { v =>
                 v.class("pf-mobile-drawer__nav")
                 v.a("/") { v => v.text("Home") }
-                v.a("/projects/") { v => v.text("01 Works") }
-                v.a("/gallery/") { v => v.text("02 Gallery") }
-                v.a("/about/") { v => v.text("03 About") }
-                v.a("/contact/") { v => v.text("04 Contact") }
+                v.a("/projects/") { v => v.text("Works") }
+                v.a("/gallery/") { v => v.text("Gallery") }
+                v.a("/about/") { v => v.text("About") }
+                v.a("/contact/") { v => v.text("Contact") }
                 v.div { v =>
                     v.class("pf-mobile-drawer__ctas")
                     v.a(CV_URL) { v =>
                         v.class("pf-pill pf-pill--ghost")
                         v.attr("download", "")
-                        v.text("CV ↓")
+                        v.text("Resume ↓")
                     }
                     v.a("mailto:mahimmasrafi04@gmail.com") { v =>
                         v.class("pf-pill pf-pill--ivory")
@@ -129,8 +129,8 @@ pub fn draw_footer(compact: bool, mut v: web.View<web.NoMsg>) {
                     v.class("pf-footer__brand")
                     v.img("/assets/logo-transparent.webp", "Mahim Masrafi logo") { v =>
                         v.class("pf-brand__logo--sm")
-                        v.width_attr("32")
-                        v.height_attr("32")
+                        v.width_attr("38")
+                        v.height_attr("38")
                     }
                     v.span { v => v.class("pf-footer__copy"); v.text("© 2026 C M Mahim Masrafi") }
                 }

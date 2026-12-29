@@ -60,6 +60,12 @@ pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
     let is_pho = s.persona is .Photographer
     let stage_cls = if s.morphing { "pf-hero__portrait-stage is-morphing" } else { "pf-hero__portrait-stage" }
 
+    let role_kicker = match s.persona {
+        .Engineer => "I'm a Software Engineer & Founder",
+        .Classic => "I'm a Full Stack Programmer",
+        .Photographer => "I'm a Visual Storyteller & Photographer",
+    }
+
     v.section { v =>
         v.id("pf-hero-root")
         v.class("pf-hero")
@@ -68,9 +74,13 @@ pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
         v.on_pointer_down(.PtrDown)
         v.on_pointer_leave(.PtrLeave)
 
-        // Restored Crisp Option B Stacked Typography (Cormorant Garamond + Syne 800, no font particles)
+        // Restored Crisp Option B Stacked Typography + Dynamic Role Tagline
         v.div { v =>
             v.class("pf-hero__stack")
+            v.p { v =>
+                v.class("pf-hero__role")
+                v.text(role_kicker)
+            }
             v.h1 { v =>
                 v.class("pf-hero__title")
                 v.span { v => v.class("pf-hero__first"); v.text("MAHIM") }
@@ -85,10 +95,10 @@ pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
                 v.class(if is_eng { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
                 v.attr("fetchpriority", "high")
             }
-            v.img("/assets/default-profile.webp", "Mahim Masrafi — Classic") { v =>
+            v.img("/assets/illustrated-coder.webp", "Mahim Masrafi — Full Stack Programmer") { v =>
                 v.class(if is_cls { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
             }
-            v.img("/assets/photographer-profile.webp", "Mahim Masrafi — Photographer") { v =>
+            v.img("/assets/illustrated-photographer.webp", "Mahim Masrafi — Visual Storyteller") { v =>
                 v.class(if is_pho { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
             }
         }
