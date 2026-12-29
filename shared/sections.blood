@@ -12,7 +12,6 @@ pub fn draw_project_card<Msg>(p: Project, offset: bool, mut v: web.View<Msg>) {
     v.class("pf-work-card__media")
     v.aria_label("Open live demo of ${p.title}")
     v.img(p.image, p.title) { v =>
-        v.attr("loading", "lazy")
         v.attr("decoding", "async")
     }
     v.div { v =>

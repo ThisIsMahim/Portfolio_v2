@@ -1,4 +1,4 @@
-/// Multi-island WASM registry (`portfolio.wasm`) hosting fluid, hero, projects, gallery, and contact.
+/// Multi-island WASM registry (`portfolio.wasm`) hosting fluid, hero, projects, gallery, about, contact, and admin.
 namespace pf_app
 
 pub enum Slot {
@@ -6,14 +6,18 @@ pub enum Slot {
     Hero(web.IslandHost<HeroState, HeroMsg>)
     Projects(web.IslandHost<ProjState, ProjMsg>)
     Gallery(web.IslandHost<GalState, GalMsg>)
+    About(web.IslandHost<AboutState, AboutMsg>)
     Contact(web.IslandHost<CtState, CtMsg>)
+    Admin(web.IslandHost<AdminState, AdminMsg>)
 }
 
 priv fn open_slot(entry: str, init: str) -> Slot {
     if entry == "hero" { return Slot.Hero(web.IslandHost.new<HeroState, HeroMsg>(hero_new(init))) }
     if entry == "projects" { return Slot.Projects(web.IslandHost.new<ProjState, ProjMsg>(proj_new(init))) }
     if entry == "gallery" { return Slot.Gallery(web.IslandHost.new<GalState, GalMsg>(gal_new(init))) }
+    if entry == "about" { return Slot.About(web.IslandHost.new<AboutState, AboutMsg>(about_new(init))) }
     if entry == "contact" { return Slot.Contact(web.IslandHost.new<CtState, CtMsg>(ct_new(init))) }
+    if entry == "admin" { return Slot.Admin(web.IslandHost.new<AdminState, AdminMsg>(admin_new(init))) }
     Slot.Fluid(web.IslandHost.new<FluidState, FluidMsg>(fluid_new(init)))
 }
 
@@ -91,7 +95,9 @@ priv fn slot_mount(move slot: Slot, mut out: [u8]) -> (Slot, u32) {
         .Hero(h) => { let (h2, n) = host_mount<HeroState, HeroMsg>(move h, hero_init, hero_draw, mut out); (Slot.Hero(move h2), n) }
         .Projects(h) => { let (h2, n) = host_mount<ProjState, ProjMsg>(move h, proj_init, proj_draw, mut out); (Slot.Projects(move h2), n) }
         .Gallery(h) => { let (h2, n) = host_mount<GalState, GalMsg>(move h, gal_init, gal_draw, mut out); (Slot.Gallery(move h2), n) }
+        .About(h) => { let (h2, n) = host_mount<AboutState, AboutMsg>(move h, about_init, about_draw, mut out); (Slot.About(move h2), n) }
         .Contact(h) => { let (h2, n) = host_mount<CtState, CtMsg>(move h, ct_init, ct_draw, mut out); (Slot.Contact(move h2), n) }
+        .Admin(h) => { let (h2, n) = host_mount<AdminState, AdminMsg>(move h, admin_init, admin_draw, mut out); (Slot.Admin(move h2), n) }
     }
 }
 
@@ -101,7 +107,9 @@ priv fn slot_resume(move slot: Slot, mut out: [u8]) -> (Slot, u32) {
         .Hero(h) => { let (h2, n) = host_resume<HeroState, HeroMsg>(move h, hero_init, hero_draw, mut out); (Slot.Hero(move h2), n) }
         .Projects(h) => { let (h2, n) = host_resume<ProjState, ProjMsg>(move h, proj_init, proj_draw, mut out); (Slot.Projects(move h2), n) }
         .Gallery(h) => { let (h2, n) = host_resume<GalState, GalMsg>(move h, gal_init, gal_draw, mut out); (Slot.Gallery(move h2), n) }
+        .About(h) => { let (h2, n) = host_resume<AboutState, AboutMsg>(move h, about_init, about_draw, mut out); (Slot.About(move h2), n) }
         .Contact(h) => { let (h2, n) = host_resume<CtState, CtMsg>(move h, ct_init, ct_draw, mut out); (Slot.Contact(move h2), n) }
+        .Admin(h) => { let (h2, n) = host_resume<AdminState, AdminMsg>(move h, admin_init, admin_draw, mut out); (Slot.Admin(move h2), n) }
     }
 }
 
@@ -111,7 +119,9 @@ priv fn slot_event(move slot: Slot, slot_idx: u32, val: str, mut out: [u8]) -> (
         .Hero(h) => { let (h2, n) = host_event<HeroState, HeroMsg>(move h, slot_idx, val, hero_on, hero_draw, mut out); (Slot.Hero(move h2), n) }
         .Projects(h) => { let (h2, n) = host_event<ProjState, ProjMsg>(move h, slot_idx, val, proj_on, proj_draw, mut out); (Slot.Projects(move h2), n) }
         .Gallery(h) => { let (h2, n) = host_event<GalState, GalMsg>(move h, slot_idx, val, gal_on, gal_draw, mut out); (Slot.Gallery(move h2), n) }
+        .About(h) => { let (h2, n) = host_event<AboutState, AboutMsg>(move h, slot_idx, val, about_on, about_draw, mut out); (Slot.About(move h2), n) }
         .Contact(h) => { let (h2, n) = host_event<CtState, CtMsg>(move h, slot_idx, val, ct_on, ct_draw, mut out); (Slot.Contact(move h2), n) }
+        .Admin(h) => { let (h2, n) = host_event<AdminState, AdminMsg>(move h, slot_idx, val, admin_on, admin_draw, mut out); (Slot.Admin(move h2), n) }
     }
 }
 
@@ -121,7 +131,9 @@ priv fn slot_notify(move slot: Slot, kind: u32, req_id: u32, payload: str, mut o
         .Hero(h) => { let (h2, n) = host_notify<HeroState, HeroMsg>(move h, kind, req_id, payload, hero_notify, hero_draw, mut out); (Slot.Hero(move h2), n) }
         .Projects(h) => { let (h2, n) = host_notify<ProjState, ProjMsg>(move h, kind, req_id, payload, proj_notify, proj_draw, mut out); (Slot.Projects(move h2), n) }
         .Gallery(h) => { let (h2, n) = host_notify<GalState, GalMsg>(move h, kind, req_id, payload, gal_notify, gal_draw, mut out); (Slot.Gallery(move h2), n) }
+        .About(h) => { let (h2, n) = host_notify<AboutState, AboutMsg>(move h, kind, req_id, payload, about_notify, about_draw, mut out); (Slot.About(move h2), n) }
         .Contact(h) => { let (h2, n) = host_notify<CtState, CtMsg>(move h, kind, req_id, payload, ct_notify, ct_draw, mut out); (Slot.Contact(move h2), n) }
+        .Admin(h) => { let (h2, n) = host_notify<AdminState, AdminMsg>(move h, kind, req_id, payload, admin_notify, admin_draw, mut out); (Slot.Admin(move h2), n) }
     }
 }
 
@@ -131,7 +143,9 @@ priv fn slot_flush(move slot: Slot, mut out: [u8]) -> (Slot, u32) {
         .Hero(h) => { let n = h.flush(mut out); (Slot.Hero(move h), n) }
         .Projects(h) => { let n = h.flush(mut out); (Slot.Projects(move h), n) }
         .Gallery(h) => { let n = h.flush(mut out); (Slot.Gallery(move h), n) }
+        .About(h) => { let n = h.flush(mut out); (Slot.About(move h), n) }
         .Contact(h) => { let n = h.flush(mut out); (Slot.Contact(move h), n) }
+        .Admin(h) => { let n = h.flush(mut out); (Slot.Admin(move h), n) }
     }
 }
 

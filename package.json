@@ -1,0 +1,16 @@
+{
+  "name": "portfolio-v2-blood",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "pwsh -NoProfile -File scripts/build.ps1",
+    "serve": "node scripts/serve.mjs dist 4179",
+    "seed": "node scripts/seed-mongo.mjs",
+    "hash-password": "node scripts/hash-password.mjs"
+  },
+  "dependencies": {
+    "cloudinary": "^2.5.1",
+    "dotenv": "^16.4.7",
+    "mongodb": "^6.12.0"
+  }
+}

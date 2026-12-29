@@ -18,9 +18,9 @@
 
 @keyframes pf-curtain-unmask {
   from {
-    opacity: 0.1;
-    clip-path: inset(26% 0 0 0 round 16px);
-    transform: translateY(44px) scale(0.95);
+    opacity: 0.35;
+    clip-path: inset(10% 0 0 0 round 16px);
+    transform: translateY(28px) scale(0.97);
   }
   to {
     opacity: 1;

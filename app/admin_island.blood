@@ -1,0 +1,1036 @@
+/// Pure Blood WASM Admin CMS Dashboard (`entry: "admin"`).
+/// Features: Signed-cookie Login, Projects CRUD + reorder, Gallery CRUD + reorder,
+/// Cloudinary image upload, and full About editor (Bio, Experience, Ventures, Education, Skills).
+namespace pf_app
+
+priv const ADM_REQ_ME: u32 = 101u32
+priv const ADM_REQ_LOGIN: u32 = 102u32
+priv const ADM_REQ_LOGOUT: u32 = 103u32
+priv const ADM_REQ_PROJ_LIST: u32 = 104u32
+priv const ADM_REQ_PROJ_SAVE: u32 = 105u32
+priv const ADM_REQ_PROJ_DEL: u32 = 106u32
+priv const ADM_REQ_PROJ_REORDER: u32 = 107u32
+priv const ADM_REQ_GAL_LIST: u32 = 108u32
+priv const ADM_REQ_GAL_SAVE: u32 = 109u32
+priv const ADM_REQ_GAL_DEL: u32 = 110u32
+priv const ADM_REQ_GAL_REORDER: u32 = 111u32
+priv const ADM_REQ_ABOUT_GET: u32 = 112u32
+priv const ADM_REQ_ABOUT_SAVE: u32 = 113u32
+
+@derive(Copy, Eq, Show)
+pub enum AdminTab {
+    Projects
+    Gallery
+    About
+}
+
+@derive(Copy, Eq, Show)
+pub enum AdminMsg {
+    // Auth
+    SetUser
+    SetPass
+    SubmitLogin
+    Logout
+    SwitchTab(AdminTab)
+
+    // Projects CRUD + reorder
+    ProjNew
+    ProjEdit(u64)
+    ProjMoveUp(u64)
+    ProjMoveDown(u64)
+    ProjDelete(u64)
+    ProjTitle
+    ProjSubtitle
+    ProjCategory
+    ProjCategorySlug
+    ProjTags
+    ProjDesc
+    ProjImage
+    ProjLive
+    ProjGithub
+    ProjTogglePrivate
+    ProjToggleFeatured
+    ProjSubmit
+
+    // Gallery CRUD + reorder
+    GalNew
+    GalEdit(u64)
+    GalMoveUp(u64)
+    GalMoveDown(u64)
+    GalDelete(u64)
+    GalTitle
+    GalCategory
+    GalThumb
+    GalFull
+    GalMeta
+    GalSubmit
+
+    // About editor
+    AboutHeadline
+    AboutBio
+    ExpAdd
+    ExpRemove(u64)
+    ExpMoveUp(u64)
+    ExpPeriod(u64)
+    ExpRole(u64)
+    ExpOrg(u64)
+    ExpDetail(u64)
+    VenAdd
+    VenRemove(u64)
+    VenMoveUp(u64)
+    VenPeriod(u64)
+    VenRole(u64)
+    VenOrg(u64)
+    VenDetail(u64)
+    EduAdd
+    EduRemove(u64)
+    EduMoveUp(u64)
+    EduPeriod(u64)
+    EduRole(u64)
+    EduOrg(u64)
+    EduDetail(u64)
+    SkillAdd(u64)
+    SkillRemove(u64, u64)
+    SkillName(u64, u64)
+    SkillLevel(u64, u64)
+    AboutSave
+}
+
+pub struct AdminState {
+    pub checked: bool
+    pub authed: bool
+    pub tab: AdminTab
+    pub notice: str
+    pub is_err: bool
+
+    // Login form
+    pub username: str
+    pub password: str
+
+    // Projects state
+    pub projects: Vec<pf_shared.Project>
+    pub p_edit_id: str
+    pub p_title: str
+    pub p_subtitle: str
+    pub p_category: str
+    pub p_category_slug: str
+    pub p_tags: str
+    pub p_desc: str
+    pub p_image: str
+    pub p_live: str
+    pub p_github: str
+    pub p_private: bool
+    pub p_featured: bool
+
+    // Gallery state
+    pub photos: Vec<pf_shared.Photo>
+    pub g_edit_id: str
+    pub g_title: str
+    pub g_category: str
+    pub g_thumb: str
+    pub g_full: str
+    pub g_meta: str
+
+    // About state
+    pub profile: pf_shared.AboutProfile
+}
+
+pub fn admin_new(_init: str) -> AdminState {
+    AdminState {
+        checked: false,
+        authed: false,
+        tab: .Projects,
+        notice: "",
+        is_err: false,
+        username: "mahim",
+        password: "",
+        projects: [],
+        p_edit_id: "",
+        p_title: "",
+        p_subtitle: "",
+        p_category: "Commercial",
+        p_category_slug: "commercial",
+        p_tags: "",
+        p_desc: "",
+        p_image: "",
+        p_live: "",
+        p_github: "",
+        p_private: false,
+        p_featured: false,
+        photos: [],
+        g_edit_id: "",
+        g_title: "",
+        g_category: "Photography",
+        g_thumb: "",
+        g_full: "",
+        g_meta: "",
+        profile: pf_shared.default_about_profile(),
+    }
+}
+
+priv fn load_all_cms(mut cmds: web.Cmds<AdminMsg>) {
+    cmds.fetch_get(ADM_REQ_PROJ_LIST, "/api/projects")
+    cmds.fetch_get(ADM_REQ_GAL_LIST, "/api/gallery")
+    cmds.fetch_get(ADM_REQ_ABOUT_GET, "/api/about")
+}
+
+pub fn admin_init(mut _s: AdminState, mut cmds: web.Cmds<AdminMsg>) {
+    cmds.fetch_get(ADM_REQ_ME, "/api/auth/me")
+}
+
+priv fn adm_clear_proj_form(mut s: AdminState) {
+    s.p_edit_id = ""
+    s.p_title = ""
+    s.p_subtitle = ""
+    s.p_category = "Commercial"
+    s.p_category_slug = "commercial"
+    s.p_tags = ""
+    s.p_desc = ""
+    s.p_image = ""
+    s.p_live = ""
+    s.p_github = ""
+    s.p_private = false
+    s.p_featured = false
+}
+
+priv fn adm_clear_gal_form(mut s: AdminState) {
+    s.g_edit_id = ""
+    s.g_title = ""
+    s.g_category = "Photography"
+    s.g_thumb = ""
+    s.g_full = ""
+    s.g_meta = ""
+}
+
+priv fn post_json(req_id: u32, method: str, url: str, body: str, mut cmds: web.Cmds<AdminMsg>) {
+    let req = web.FetchReq.new(method, url)
+    req.header("Content-Type", "application/json")
+    req.body = body.clone()
+    cmds.fetch(req_id, req)
+}
+
+priv fn draw_login(s: AdminState, mut v: web.View<AdminMsg>) {
+    v.form { v =>
+        v.class("pf-admin-login")
+        v.on_submit(.SubmitLogin)
+        v.p { v => v.class("pf-eyebrow"); v.text("Portfolio CMS") }
+        v.h1 { v => v.class("pf-dossier-h2"); v.text("Admin Sign In") }
+
+        v.div { v =>
+            v.class("pf-field")
+            v.label { v => v.attr("for", "adm-user"); v.text("Username") }
+            v.input { v =>
+                v.id("adm-user")
+                v.type_attr("text")
+                v.value_prop(s.username)
+                v.required(true)
+                v.on_input(.SetUser)
+            }
+        }
+        v.div { v =>
+            v.class("pf-field")
+            v.label { v => v.attr("for", "adm-pass"); v.text("Password") }
+            v.input { v =>
+                v.id("adm-pass")
+                v.type_attr("password")
+                v.value_prop(s.password)
+                v.required(true)
+                v.on_input(.SetPass)
+            }
+        }
+        if !s.notice.is_empty() {
+            v.div { v =>
+                v.class(if s.is_err { "pf-status pf-status--err" } else { "pf-status pf-status--ok" })
+                v.text(s.notice)
+            }
+        }
+        v.button { v =>
+            v.type_attr("submit")
+            v.class("pf-pill pf-pill--crimson pf-pill--lg")
+            v.text("Sign In →")
+        }
+    }
+}
+
+priv fn draw_projects_tab(s: AdminState, mut v: web.View<AdminMsg>) {
+    let n = s.projects.len()
+    v.div { v =>
+        v.class("pf-admin-grid")
+
+        // Ordered Projects List
+        v.div { v =>
+            v.class("pf-admin-list")
+            for i in 0..n {
+                let p = s.projects[i]
+                v.div { v =>
+                    v.class("pf-admin-row")
+                    v.img(p.image, p.title) { v => v.class("pf-admin-row__thumb") }
+                    v.div { v =>
+                        v.class("pf-admin-row__info")
+                        v.p { v => v.class("pf-admin-row__title"); v.text("${p.index} · ${p.title}") }
+                        v.p { v =>
+                            v.class("pf-admin-row__sub")
+                            v.text(if p.featured { "${p.category} · Featured" } else { p.category })
+                        }
+                    }
+                    v.div { v =>
+                        v.class("pf-admin-row__btns")
+                        if i > 0u64 {
+                            v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.ProjMoveUp(i)); v.text("↑") }
+                        }
+                        if i + 1u64 < n {
+                            v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.ProjMoveDown(i)); v.text("↓") }
+                        }
+                        v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.ProjEdit(i)); v.text("Edit") }
+                        v.button { v => v.type_attr("button"); v.class("pf-icon-btn pf-icon-btn--danger"); v.on_click(.ProjDelete(i)); v.text("Del") }
+                    }
+                }
+            }
+        }
+
+        // Create / Edit Project Form
+        v.form { v =>
+            v.class("pf-admin-panel")
+            v.on_submit(.ProjSubmit)
+            v.h2 { v => v.text(if s.p_edit_id.is_empty() { "Add Project" } else { "Edit Project" }) }
+
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Title") }
+                v.input { v => v.type_attr("text"); v.value_prop(s.p_title); v.required(true); v.on_input(.ProjTitle) }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Subtitle") }
+                v.input { v => v.type_attr("text"); v.value_prop(s.p_subtitle); v.on_input(.ProjSubtitle) }
+            }
+            v.div { v =>
+                v.class("pf-admin-subgrid")
+                v.div { v =>
+                    v.class("pf-field")
+                    v.label { v => v.text("Category Label") }
+                    v.input { v => v.type_attr("text"); v.value_prop(s.p_category); v.on_input(.ProjCategory) }
+                }
+                v.div { v =>
+                    v.class("pf-field")
+                    v.label { v => v.text("Filter Slug (ecommerce|commercial|saas|social|3d)") }
+                    v.input { v => v.type_attr("text"); v.value_prop(s.p_category_slug); v.on_input(.ProjCategorySlug) }
+                }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Tags") }
+                v.input { v => v.type_attr("text"); v.value_prop(s.p_tags); v.on_input(.ProjTags) }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Description") }
+                v.textarea { v => v.attr("rows", "3"); v.value_prop(s.p_desc); v.on_input(.ProjDesc) }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Image URL (or upload to Cloudinary)") }
+                v.input { v => v.id("adm-proj-img"); v.type_attr("text"); v.value_prop(s.p_image); v.on_input(.ProjImage) }
+                v.div { v =>
+                    v.class("pf-admin-upload-row")
+                    v.label { v =>
+                        v.class("pf-admin-file-label")
+                        v.text("Upload Image to Cloudinary ↑")
+                        v.input { v =>
+                            v.type_attr("file")
+                            v.attr("accept", "image/*")
+                            v.attr("data-cloudinary-kind", "projects")
+                            v.attr("data-target-url", "adm-proj-img")
+                            v.attr("data-status-id", "adm-proj-up-status")
+                        }
+                    }
+                    v.span { v => v.id("adm-proj-up-status"); v.class("pf-mono-muted") }
+                }
+            }
+            v.div { v =>
+                v.class("pf-admin-subgrid")
+                v.div { v =>
+                    v.class("pf-field")
+                    v.label { v => v.text("Live Demo URL") }
+                    v.input { v => v.type_attr("text"); v.value_prop(s.p_live); v.on_input(.ProjLive) }
+                }
+                v.div { v =>
+                    v.class("pf-field")
+                    v.label { v => v.text("GitHub URL") }
+                    v.input { v => v.type_attr("text"); v.value_prop(s.p_github); v.on_input(.ProjGithub) }
+                }
+            }
+            v.div { v =>
+                v.class("pf-admin-checks")
+                v.label { v =>
+                    v.class("pf-admin-check")
+                    v.input { v => v.type_attr("checkbox"); v.checked_prop(s.p_featured); v.on_change(.ProjToggleFeatured) }
+                    v.span { v => v.text("Featured on Home") }
+                }
+                v.label { v =>
+                    v.class("pf-admin-check")
+                    v.input { v => v.type_attr("checkbox"); v.checked_prop(s.p_private); v.on_change(.ProjTogglePrivate) }
+                    v.span { v => v.text("Private Repo") }
+                }
+            }
+            v.div { v =>
+                v.class("pf-admin-row__btns")
+                v.button { v =>
+                    v.type_attr("submit")
+                    v.class("pf-pill pf-pill--crimson")
+                    v.text(if s.p_edit_id.is_empty() { "Create Project" } else { "Save Changes" })
+                }
+                if !s.p_edit_id.is_empty() {
+                    v.button { v => v.type_attr("button"); v.class("pf-pill pf-pill--ghost"); v.on_click(.ProjNew); v.text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_gallery_tab(s: AdminState, mut v: web.View<AdminMsg>) {
+    let n = s.photos.len()
+    v.div { v =>
+        v.class("pf-admin-grid")
+
+        // Ordered Photos List
+        v.div { v =>
+            v.class("pf-admin-list")
+            for i in 0..n {
+                let ph = s.photos[i]
+                v.div { v =>
+                    v.class("pf-admin-row")
+                    v.img(ph.thumb, ph.title) { v => v.class("pf-admin-row__thumb") }
+                    v.div { v =>
+                        v.class("pf-admin-row__info")
+                        v.p { v => v.class("pf-admin-row__title"); v.text("${ph.index} · ${ph.title}") }
+                        v.p { v => v.class("pf-admin-row__sub"); v.text("${ph.category} · ${ph.meta}") }
+                    }
+                    v.div { v =>
+                        v.class("pf-admin-row__btns")
+                        if i > 0u64 {
+                            v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.GalMoveUp(i)); v.text("↑") }
+                        }
+                        if i + 1u64 < n {
+                            v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.GalMoveDown(i)); v.text("↓") }
+                        }
+                        v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.GalEdit(i)); v.text("Edit") }
+                        v.button { v => v.type_attr("button"); v.class("pf-icon-btn pf-icon-btn--danger"); v.on_click(.GalDelete(i)); v.text("Del") }
+                    }
+                }
+            }
+        }
+
+        // Create / Edit Photo Form
+        v.form { v =>
+            v.class("pf-admin-panel")
+            v.on_submit(.GalSubmit)
+            v.h2 { v => v.text(if s.g_edit_id.is_empty() { "Add Photograph" } else { "Edit Photograph" }) }
+
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Title") }
+                v.input { v => v.type_attr("text"); v.value_prop(s.g_title); v.required(true); v.on_input(.GalTitle) }
+            }
+            v.div { v =>
+                v.class("pf-admin-subgrid")
+                v.div { v =>
+                    v.class("pf-field")
+                    v.label { v => v.text("Category") }
+                    v.input { v => v.type_attr("text"); v.value_prop(s.g_category); v.on_input(.GalCategory) }
+                }
+                v.div { v =>
+                    v.class("pf-field")
+                    v.label { v => v.text("EXIF / Meta") }
+                    v.input { v => v.type_attr("text"); v.value_prop(s.g_meta); v.on_input(.GalMeta) }
+                }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Upload Photo to Cloudinary (auto-generates thumb & full)") }
+                v.div { v =>
+                    v.class("pf-admin-upload-row")
+                    v.label { v =>
+                        v.class("pf-admin-file-label")
+                        v.text("Choose Image ↑")
+                        v.input { v =>
+                            v.type_attr("file")
+                            v.attr("accept", "image/*")
+                            v.attr("data-cloudinary-kind", "gallery")
+                            v.attr("data-target-thumb", "adm-gal-thumb")
+                            v.attr("data-target-full", "adm-gal-full")
+                            v.attr("data-status-id", "adm-gal-up-status")
+                        }
+                    }
+                    v.span { v => v.id("adm-gal-up-status"); v.class("pf-mono-muted") }
+                }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Thumbnail URL") }
+                v.input { v => v.id("adm-gal-thumb"); v.type_attr("text"); v.value_prop(s.g_thumb); v.on_input(.GalThumb) }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Full-Res URL") }
+                v.input { v => v.id("adm-gal-full"); v.type_attr("text"); v.value_prop(s.g_full); v.required(true); v.on_input(.GalFull) }
+            }
+            v.div { v =>
+                v.class("pf-admin-row__btns")
+                v.button { v =>
+                    v.type_attr("submit")
+                    v.class("pf-pill pf-pill--crimson")
+                    v.text(if s.g_edit_id.is_empty() { "Add Photo" } else { "Save Photo" })
+                }
+                if !s.g_edit_id.is_empty() {
+                    v.button { v => v.type_attr("button"); v.class("pf-pill pf-pill--ghost"); v.on_click(.GalNew); v.text("Cancel") }
+                }
+            }
+        }
+    }
+}
+
+priv fn draw_about_tab(s: AdminState, mut v: web.View<AdminMsg>) {
+    let p = s.profile
+    v.div { v =>
+        v.class("pf-admin-about-stack")
+
+        // Bio panel
+        v.div { v =>
+            v.class("pf-admin-panel")
+            v.h2 { v => v.text("Bio & Headline") }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Headline") }
+                v.input { v => v.type_attr("text"); v.value_prop(p.bio_headline); v.on_input(.AboutHeadline) }
+            }
+            v.div { v =>
+                v.class("pf-field")
+                v.label { v => v.text("Bio Paragraph") }
+                v.textarea { v => v.attr("rows", "4"); v.value_prop(p.bio_text); v.on_input(.AboutBio) }
+            }
+        }
+
+        // Work Experience
+        v.div { v =>
+            v.class("pf-admin-panel")
+            v.div { v =>
+                v.class("pf-admin-topbar")
+                v.h3 { v => v.text("Work Experience") }
+                v.button { v => v.type_attr("button"); v.class("pf-pill pf-pill--ghost"); v.on_click(.ExpAdd); v.text("+ Add Role") }
+            }
+            for i in 0..p.experience.len() {
+                let it = p.experience[i]
+                v.div { v =>
+                    v.class("pf-admin-subgrid")
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Period") }; v.input { v => v.type_attr("text"); v.value_prop(it.period); v.on_input(.ExpPeriod(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Role") }; v.input { v => v.type_attr("text"); v.value_prop(it.role); v.on_input(.ExpRole(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Company") }; v.input { v => v.type_attr("text"); v.value_prop(it.org); v.on_input(.ExpOrg(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Details") }; v.input { v => v.type_attr("text"); v.value_prop(it.detail); v.on_input(.ExpDetail(i)) } }
+                }
+                v.div { v =>
+                    v.class("pf-admin-row__btns")
+                    if i > 0u64 { v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.ExpMoveUp(i)); v.text("↑ Move Up") } }
+                    v.button { v => v.type_attr("button"); v.class("pf-icon-btn pf-icon-btn--danger"); v.on_click(.ExpRemove(i)); v.text("Remove") }
+                }
+            }
+        }
+
+        // Ventures
+        v.div { v =>
+            v.class("pf-admin-panel")
+            v.div { v =>
+                v.class("pf-admin-topbar")
+                v.h3 { v => v.text("Ventures & Entrepreneurship") }
+                v.button { v => v.type_attr("button"); v.class("pf-pill pf-pill--ghost"); v.on_click(.VenAdd); v.text("+ Add Venture") }
+            }
+            for i in 0..p.ventures.len() {
+                let it = p.ventures[i]
+                v.div { v =>
+                    v.class("pf-admin-subgrid")
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Period") }; v.input { v => v.type_attr("text"); v.value_prop(it.period); v.on_input(.VenPeriod(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Role") }; v.input { v => v.type_attr("text"); v.value_prop(it.role); v.on_input(.VenRole(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Venture") }; v.input { v => v.type_attr("text"); v.value_prop(it.org); v.on_input(.VenOrg(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Details") }; v.input { v => v.type_attr("text"); v.value_prop(it.detail); v.on_input(.VenDetail(i)) } }
+                }
+                v.div { v =>
+                    v.class("pf-admin-row__btns")
+                    if i > 0u64 { v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.VenMoveUp(i)); v.text("↑ Move Up") } }
+                    v.button { v => v.type_attr("button"); v.class("pf-icon-btn pf-icon-btn--danger"); v.on_click(.VenRemove(i)); v.text("Remove") }
+                }
+            }
+        }
+
+        // Education
+        v.div { v =>
+            v.class("pf-admin-panel")
+            v.div { v =>
+                v.class("pf-admin-topbar")
+                v.h3 { v => v.text("Education") }
+                v.button { v => v.type_attr("button"); v.class("pf-pill pf-pill--ghost"); v.on_click(.EduAdd); v.text("+ Add Education") }
+            }
+            for i in 0..p.education.len() {
+                let it = p.education[i]
+                v.div { v =>
+                    v.class("pf-admin-subgrid")
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Status / Year") }; v.input { v => v.type_attr("text"); v.value_prop(it.period); v.on_input(.EduPeriod(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Degree") }; v.input { v => v.type_attr("text"); v.value_prop(it.role); v.on_input(.EduRole(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Institution") }; v.input { v => v.type_attr("text"); v.value_prop(it.org); v.on_input(.EduOrg(i)) } }
+                    v.div { v => v.class("pf-field"); v.label { v => v.text("Location & GPA") }; v.input { v => v.type_attr("text"); v.value_prop(it.detail); v.on_input(.EduDetail(i)) } }
+                }
+                v.div { v =>
+                    v.class("pf-admin-row__btns")
+                    if i > 0u64 { v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.EduMoveUp(i)); v.text("↑ Move Up") } }
+                    v.button { v => v.type_attr("button"); v.class("pf-icon-btn pf-icon-btn--danger"); v.on_click(.EduRemove(i)); v.text("Remove") }
+                }
+            }
+        }
+
+        // Skills
+        v.div { v =>
+            v.class("pf-admin-panel")
+            v.h3 { v => v.text("Skills & Proficiency") }
+            for g in 0..p.skills.len() {
+                let grp = p.skills[g]
+                v.div { v =>
+                    v.class("pf-admin-topbar")
+                    v.span { v => v.class("pf-mono-idx"); v.text("${grp.index} · ${grp.title}") }
+                    v.button { v => v.type_attr("button"); v.class("pf-icon-btn"); v.on_click(.SkillAdd(g)); v.text("+ Skill") }
+                }
+                for si in 0..grp.items.len() {
+                    let sk = grp.items[si]
+                    v.div { v =>
+                        v.class("pf-admin-row")
+                        v.div { v => v.class("pf-field"); v.input { v => v.type_attr("text"); v.value_prop(sk.name); v.on_input(.SkillName(g, si)) } }
+                        v.div { v => v.class("pf-field"); v.input { v => v.type_attr("number"); v.value_prop("${sk.level}"); v.on_input(.SkillLevel(g, si)) } }
+                        v.button { v => v.type_attr("button"); v.class("pf-icon-btn pf-icon-btn--danger"); v.on_click(.SkillRemove(g, si)); v.text("×") }
+                    }
+                }
+            }
+        }
+
+        v.div { v =>
+            v.button { v =>
+                v.type_attr("button")
+                v.class("pf-pill pf-pill--crimson pf-pill--lg")
+                v.on_click(.AboutSave)
+                v.text("Save About Changes →")
+            }
+        }
+    }
+}
+
+pub fn admin_draw(s: AdminState, mut v: web.View<AdminMsg>) {
+    v.div { v =>
+        v.class("pf-admin-wrap")
+        v.div { v =>
+            v.class("pf-container")
+            if !s.checked {
+                v.p { v => v.class("pf-mono-muted"); v.text("Checking session...") }
+            } else if !s.authed {
+                draw_login(s, mut v)
+            } else {
+                v.div { v =>
+                    v.class("pf-admin-topbar")
+                    v.div { v =>
+                        v.p { v => v.class("pf-eyebrow"); v.text("Portfolio CMS") }
+                        v.h1 { v => v.class("pf-dossier-h2"); v.text("Admin Studio") }
+                    }
+                    v.div { v =>
+                        v.class("pf-admin-tabs")
+                        v.button { v =>
+                            v.type_attr("button")
+                            v.class(if s.tab is .Projects { "pf-filter-pill is-active" } else { "pf-filter-pill" })
+                            v.on_click(.SwitchTab(.Projects))
+                            v.text("Projects (${s.projects.len()})")
+                        }
+                        v.button { v =>
+                            v.type_attr("button")
+                            v.class(if s.tab is .Gallery { "pf-filter-pill is-active" } else { "pf-filter-pill" })
+                            v.on_click(.SwitchTab(.Gallery))
+                            v.text("Gallery (${s.photos.len()})")
+                        }
+                        v.button { v =>
+                            v.type_attr("button")
+                            v.class(if s.tab is .About { "pf-filter-pill is-active" } else { "pf-filter-pill" })
+                            v.on_click(.SwitchTab(.About))
+                            v.text("About")
+                        }
+                        v.button { v =>
+                            v.type_attr("button")
+                            v.class("pf-pill pf-pill--ghost")
+                            v.on_click(.Logout)
+                            v.text("Sign Out")
+                        }
+                    }
+                }
+
+                if !s.notice.is_empty() {
+                    v.div { v =>
+                        v.class(if s.is_err { "pf-status pf-status--err" } else { "pf-status pf-status--ok" })
+                        v.text(s.notice)
+                    }
+                }
+
+                match s.tab {
+                    .Projects => draw_projects_tab(s, mut v),
+                    .Gallery => draw_gallery_tab(s, mut v),
+                    .About => draw_about_tab(s, mut v),
+                }
+            }
+        }
+    }
+}
+
+priv fn swap_projects(mut list: Vec<pf_shared.Project>, a: u64, b: u64, mut cmds: web.Cmds<AdminMsg>) {
+    if a >= list.len() || b >= list.len() { return () }
+    let pa = list[a].clone()
+    let pb = list[b].clone()
+    list[a] = pb
+    list[b] = pa
+    let ids: Vec<str> = []
+    for i in 0..list.len() {
+        let num = i + 1u64
+        list[i].index = if num < 10u64 { "0${num}" } else { "${num}" }
+        ids.push(list[i].id.clone())
+    }
+    let body = std.json.encode(pf_shared.ReorderReq { ids: move ids })
+    post_json(ADM_REQ_PROJ_REORDER, "PATCH", "/api/projects/reorder", body, mut cmds)
+}
+
+priv fn swap_photos(mut list: Vec<pf_shared.Photo>, a: u64, b: u64, mut cmds: web.Cmds<AdminMsg>) {
+    if a >= list.len() || b >= list.len() { return () }
+    let pa = list[a].clone()
+    let pb = list[b].clone()
+    list[a] = pb
+    list[b] = pa
+    let ids: Vec<str> = []
+    for i in 0..list.len() {
+        let num = i + 1u64
+        list[i].index = if num < 10u64 { "0${num}" } else { "${num}" }
+        ids.push(list[i].id.clone())
+    }
+    let body = std.json.encode(pf_shared.ReorderReq { ids: move ids })
+    post_json(ADM_REQ_GAL_REORDER, "PATCH", "/api/gallery/reorder", body, mut cmds)
+}
+
+priv fn swap_timeline(mut list: Vec<pf_shared.TimelineEntry>, i: u64) {
+    if i == 0u64 || i >= list.len() { return () }
+    let a = list[i - 1u64].clone()
+    let b = list[i].clone()
+    list[i - 1u64] = b
+    list[i] = a
+}
+
+pub fn admin_on(mut s: AdminState, move msg: AdminMsg, ev: web.Event, mut cmds: web.Cmds<AdminMsg>) -> bool {
+    match msg {
+        .SetUser => { s.username = ev.value.clone(); false }
+        .SetPass => { s.password = ev.value.clone(); false }
+        .SubmitLogin => {
+            cmds.prevent_default()
+            s.notice = "Signing in..."
+            s.is_err = false
+            let u = json_esc(s.username)
+            let p = json_esc(s.password)
+            post_json(ADM_REQ_LOGIN, "POST", "/api/auth/login", "{\"username\":\"${u}\",\"password\":\"${p}\"}", mut cmds)
+            true
+        }
+        .Logout => {
+            post_json(ADM_REQ_LOGOUT, "POST", "/api/auth/logout", "{}", mut cmds)
+            s.authed = false
+            s.password = ""
+            s.notice = "Signed out."
+            s.is_err = false
+            true
+        }
+        .SwitchTab(t) => { s.tab = t; s.notice = ""; true }
+
+        // Projects
+        .ProjNew => { adm_clear_proj_form(mut s); true }
+        .ProjEdit(i) => {
+            if i < s.projects.len() {
+                let p = s.projects[i]
+                s.p_edit_id = p.id.clone()
+                s.p_title = p.title.clone()
+                s.p_subtitle = p.subtitle.clone()
+                s.p_category = p.category.clone()
+                s.p_category_slug = p.category_slug.clone()
+                s.p_tags = p.tags.clone()
+                s.p_desc = p.description.clone()
+                s.p_image = p.image.clone()
+                s.p_live = p.live_url.clone()
+                s.p_github = p.github_url.clone()
+                s.p_private = p.is_private
+                s.p_featured = p.featured
+                return true
+            }
+            false
+        }
+        .ProjMoveUp(i) => {
+            if i > 0u64 { swap_projects(mut s.projects, i - 1u64, i, mut cmds); return true }
+            false
+        }
+        .ProjMoveDown(i) => {
+            if i + 1u64 < s.projects.len() { swap_projects(mut s.projects, i, i + 1u64, mut cmds); return true }
+            false
+        }
+        .ProjDelete(i) => {
+            if i < s.projects.len() {
+                let id = s.projects[i].id.clone()
+                post_json(ADM_REQ_PROJ_DEL, "DELETE", "/api/projects/${id}", "{}", mut cmds)
+                s.notice = "Deleting project..."
+                s.is_err = false
+                return true
+            }
+            false
+        }
+        .ProjTitle => { s.p_title = ev.value.clone(); false }
+        .ProjSubtitle => { s.p_subtitle = ev.value.clone(); false }
+        .ProjCategory => { s.p_category = ev.value.clone(); false }
+        .ProjCategorySlug => { s.p_category_slug = ev.value.clone(); false }
+        .ProjTags => { s.p_tags = ev.value.clone(); false }
+        .ProjDesc => { s.p_desc = ev.value.clone(); false }
+        .ProjImage => { s.p_image = ev.value.clone(); false }
+        .ProjLive => { s.p_live = ev.value.clone(); false }
+        .ProjGithub => { s.p_github = ev.value.clone(); false }
+        .ProjTogglePrivate => { s.p_private = !s.p_private; true }
+        .ProjToggleFeatured => { s.p_featured = !s.p_featured; true }
+        .ProjSubmit => {
+            cmds.prevent_default()
+            let p = pf_shared.Project {
+                id: s.p_edit_id.clone(),
+                title: s.p_title.clone(),
+                subtitle: s.p_subtitle.clone(),
+                category: s.p_category.clone(),
+                category_slug: s.p_category_slug.clone(),
+                tags: s.p_tags.clone(),
+                description: s.p_desc.clone(),
+                image: s.p_image.clone(),
+                live_url: s.p_live.clone(),
+                github_url: s.p_github.clone(),
+                is_private: s.p_private,
+                featured: s.p_featured,
+            }
+            let body = std.json.encode(p)
+            if s.p_edit_id.is_empty() {
+                post_json(ADM_REQ_PROJ_SAVE, "POST", "/api/projects", body, mut cmds)
+            } else {
+                post_json(ADM_REQ_PROJ_SAVE, "PUT", "/api/projects/${s.p_edit_id}", body, mut cmds)
+            }
+            s.notice = "Saving project..."
+            s.is_err = false
+            true
+        }
+
+        // Gallery
+        .GalNew => { adm_clear_gal_form(mut s); true }
+        .GalEdit(i) => {
+            if i < s.photos.len() {
+                let ph = s.photos[i]
+                s.g_edit_id = ph.id.clone()
+                s.g_title = ph.title.clone()
+                s.g_category = ph.category.clone()
+                s.g_thumb = ph.thumb.clone()
+                s.g_full = ph.full.clone()
+                s.g_meta = ph.meta.clone()
+                return true
+            }
+            false
+        }
+        .GalMoveUp(i) => {
+            if i > 0u64 { swap_photos(mut s.photos, i - 1u64, i, mut cmds); return true }
+            false
+        }
+        .GalMoveDown(i) => {
+            if i + 1u64 < s.photos.len() { swap_photos(mut s.photos, i, i + 1u64, mut cmds); return true }
+            false
+        }
+        .GalDelete(i) => {
+            if i < s.photos.len() {
+                let id = s.photos[i].id.clone()
+                post_json(ADM_REQ_GAL_DEL, "DELETE", "/api/gallery/${id}", "{}", mut cmds)
+                s.notice = "Deleting photograph..."
+                s.is_err = false
+                return true
+            }
+            false
+        }
+        .GalTitle => { s.g_title = ev.value.clone(); false }
+        .GalCategory => { s.g_category = ev.value.clone(); false }
+        .GalThumb => { s.g_thumb = ev.value.clone(); false }
+        .GalFull => { s.g_full = ev.value.clone(); false }
+        .GalMeta => { s.g_meta = ev.value.clone(); false }
+        .GalSubmit => {
+            cmds.prevent_default()
+            let ph = pf_shared.Photo {
+                id: s.g_edit_id.clone(),
+                title: s.g_title.clone(),
+                category: s.g_category.clone(),
+                thumb: if s.g_thumb.is_empty() { s.g_full.clone() } else { s.g_thumb.clone() },
+                full: s.g_full.clone(),
+                meta: s.g_meta.clone(),
+            }
+            let body = std.json.encode(ph)
+            if s.g_edit_id.is_empty() {
+                post_json(ADM_REQ_GAL_SAVE, "POST", "/api/gallery", body, mut cmds)
+            } else {
+                post_json(ADM_REQ_GAL_SAVE, "PUT", "/api/gallery/${s.g_edit_id}", body, mut cmds)
+            }
+            s.notice = "Saving photograph..."
+            s.is_err = false
+            true
+        }
+
+        // About
+        .AboutHeadline => { s.profile.bio_headline = ev.value.clone(); false }
+        .AboutBio => { s.profile.bio_text = ev.value.clone(); false }
+        .ExpAdd => { s.profile.experience.push(pf_shared.TimelineEntry { period: "2026 — PRESENT", role: "New Role", org: "Company", detail: "" }); true }
+        .ExpRemove(i) => { if i < s.profile.experience.len() { match try s.profile.experience.remove(i) { .Ok(_) => (), .Err(_) => { s.notice = "Remove failed" } } }; true }
+        .ExpMoveUp(i) => { swap_timeline(mut s.profile.experience, i); true }
+        .ExpPeriod(i) => { if i < s.profile.experience.len() { s.profile.experience[i].period = ev.value.clone() }; false }
+        .ExpRole(i) => { if i < s.profile.experience.len() { s.profile.experience[i].role = ev.value.clone() }; false }
+        .ExpOrg(i) => { if i < s.profile.experience.len() { s.profile.experience[i].org = ev.value.clone() }; false }
+        .ExpDetail(i) => { if i < s.profile.experience.len() { s.profile.experience[i].detail = ev.value.clone() }; false }
+
+        .VenAdd => { s.profile.ventures.push(pf_shared.TimelineEntry { period: "2026 — PRESENT", role: "Founder", org: "New Venture", detail: "" }); true }
+        .VenRemove(i) => { if i < s.profile.ventures.len() { match try s.profile.ventures.remove(i) { .Ok(_) => (), .Err(_) => { s.notice = "Remove failed" } } }; true }
+        .VenMoveUp(i) => { swap_timeline(mut s.profile.ventures, i); true }
+        .VenPeriod(i) => { if i < s.profile.ventures.len() { s.profile.ventures[i].period = ev.value.clone() }; false }
+        .VenRole(i) => { if i < s.profile.ventures.len() { s.profile.ventures[i].role = ev.value.clone() }; false }
+        .VenOrg(i) => { if i < s.profile.ventures.len() { s.profile.ventures[i].org = ev.value.clone() }; false }
+        .VenDetail(i) => { if i < s.profile.ventures.len() { s.profile.ventures[i].detail = ev.value.clone() }; false }
+
+        .EduAdd => { s.profile.education.push(pf_shared.TimelineEntry { period: "2026", role: "Degree", org: "Institution", detail: "" }); true }
+        .EduRemove(i) => { if i < s.profile.education.len() { match try s.profile.education.remove(i) { .Ok(_) => (), .Err(_) => { s.notice = "Remove failed" } } }; true }
+        .EduMoveUp(i) => { swap_timeline(mut s.profile.education, i); true }
+        .EduPeriod(i) => { if i < s.profile.education.len() { s.profile.education[i].period = ev.value.clone() }; false }
+        .EduRole(i) => { if i < s.profile.education.len() { s.profile.education[i].role = ev.value.clone() }; false }
+        .EduOrg(i) => { if i < s.profile.education.len() { s.profile.education[i].org = ev.value.clone() }; false }
+        .EduDetail(i) => { if i < s.profile.education.len() { s.profile.education[i].detail = ev.value.clone() }; false }
+
+        .SkillAdd(g) => {
+            if g < s.profile.skills.len() {
+                s.profile.skills[g].items.push(pf_shared.SkillItem { name: "New Skill", level: 85u32 })
+                return true
+            }
+            false
+        }
+        .SkillRemove(g, si) => {
+            if g < s.profile.skills.len() && si < s.profile.skills[g].items.len() {
+                match try s.profile.skills[g].items.remove(si) { .Ok(_) => (), .Err(_) => { s.notice = "Remove failed" } }
+                return true
+            }
+            false
+        }
+        .SkillName(g, si) => {
+            if g < s.profile.skills.len() && si < s.profile.skills[g].items.len() {
+                s.profile.skills[g].items[si].name = ev.value.clone()
+            }
+            false
+        }
+        .SkillLevel(g, si) => {
+            if g < s.profile.skills.len() && si < s.profile.skills[g].items.len() {
+                let lvl = (std.num.parse_u64(ev.value.trim()) ?? 0u64).to_u32()
+                s.profile.skills[g].items[si].level = if lvl > 100u32 { 100u32 } else { lvl }
+            }
+            false
+        }
+        .AboutSave => {
+            let body = std.json.encode(s.profile)
+            post_json(ADM_REQ_ABOUT_SAVE, "PUT", "/api/about", body, mut cmds)
+            s.notice = "Saving About profile..."
+            s.is_err = false
+            true
+        }
+    }
+}
+
+pub fn admin_notify(mut s: AdminState, kind: u32, req_id: u32, payload: str, mut cmds: web.Cmds<AdminMsg>) -> bool {
+    let ev = web.HostEvent.decode(kind, req_id, payload)
+    match ev {
+        .FetchOk(id, reply) => {
+            let ok = reply.status >= 200u32 && reply.status < 300u32
+            if id == ADM_REQ_ME {
+                s.checked = true
+                s.authed = ok
+                if ok { load_all_cms(mut cmds) }
+                return true
+            }
+            if id == ADM_REQ_LOGIN {
+                if ok {
+                    s.authed = true
+                    s.password = ""
+                    s.notice = ""
+                    s.is_err = false
+                    load_all_cms(mut cmds)
+                } else {
+                    s.notice = "Invalid username or password."
+                    s.is_err = true
+                }
+                return true
+            }
+            if id == ADM_REQ_PROJ_LIST && ok {
+                let parsed = try std.json.decode<pf_shared.ProjectsResp>(reply.body)
+                if parsed is .Ok(resp) { s.projects = move resp.items; return true }
+                return false
+            }
+            if id == ADM_REQ_PROJ_SAVE || id == ADM_REQ_PROJ_DEL {
+                if ok {
+                    adm_clear_proj_form(mut s)
+                    s.notice = "Projects updated in MongoDB."
+                    s.is_err = false
+                    cmds.fetch_get(ADM_REQ_PROJ_LIST, "/api/projects")
+                } else {
+                    s.notice = "Project save failed (HTTP ${reply.status})."
+                    s.is_err = true
+                }
+                return true
+            }
+            if id == ADM_REQ_PROJ_REORDER {
+                s.notice = if ok { "Project order saved." } else { "Reorder failed." }
+                s.is_err = !ok
+                return true
+            }
+            if id == ADM_REQ_GAL_LIST && ok {
+                let parsed = try std.json.decode<pf_shared.PhotosResp>(reply.body)
+                if parsed is .Ok(resp) { s.photos = move resp.items; return true }
+                return false
+            }
+            if id == ADM_REQ_GAL_SAVE || id == ADM_REQ_GAL_DEL {
+                if ok {
+                    adm_clear_gal_form(mut s)
+                    s.notice = "Gallery updated in MongoDB."
+                    s.is_err = false
+                    cmds.fetch_get(ADM_REQ_GAL_LIST, "/api/gallery")
+                } else {
+                    s.notice = "Gallery save failed (HTTP ${reply.status})."
+                    s.is_err = true
+                }
+                return true
+            }
+            if id == ADM_REQ_GAL_REORDER {
+                s.notice = if ok { "Gallery order saved." } else { "Reorder failed." }
+                s.is_err = !ok
+                return true
+            }
+            if id == ADM_REQ_ABOUT_GET && ok {
+                let parsed = try std.json.decode<pf_shared.AboutProfile>(reply.body)
+                if parsed is .Ok(prof) { s.profile = move prof; return true }
+                return false
+            }
+            if id == ADM_REQ_ABOUT_SAVE {
+                s.notice = if ok { "About section saved to MongoDB." } else { "About save failed (HTTP ${reply.status})." }
+                s.is_err = !ok
+                return true
+            }
+            false
+        }
+        .FetchErr(_, msg) => {
+            s.checked = true
+            s.notice = "Network error: ${msg}"
+            s.is_err = true
+            true
+        }
+        _ => false,
+    }
+}

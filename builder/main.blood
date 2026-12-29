@@ -207,7 +207,18 @@ priv fn build_about_page(assets: Assets, canonical: str) -> web.Document {
         v.class("pf-shell pf-shell--inner")
         pf_shared.draw_navbar("about", mut v)
         v.main_el { v =>
-            pf_shared.draw_about_content(mut v)
+            v.island_client_only<web.NoMsg>(
+                web.IslandSpec {
+                    name: "about",
+                    src: assets.wasm.clone(),
+                    trigger: .Load,
+                    entry: "about",
+                    resume: false,
+                },
+                { iv =>
+                    pf_shared.draw_about_content(mut iv)
+                },
+            )
         }
         pf_shared.draw_footer(false, mut v)
     }
@@ -219,6 +230,41 @@ priv fn build_about_page(assets: Assets, canonical: str) -> web.Document {
         false,
     )
     web.Document.from_view(move h, v)
+}
+
+priv fn build_admin_page(assets: Assets) -> web.Document {
+    let v = web.View.new<web.NoMsg>()
+    v.div { v =>
+        v.class("pf-shell pf-shell--inner")
+        pf_shared.draw_navbar("admin", mut v)
+        v.main_el { v =>
+            v.island_client_only<web.NoMsg>(
+                web.IslandSpec {
+                    name: "admin",
+                    src: assets.wasm.clone(),
+                    trigger: .Load,
+                    entry: "admin",
+                    resume: false,
+                },
+                { iv =>
+                    iv.div { iv =>
+                        iv.class("pf-admin-wrap")
+                        iv.div { iv =>
+                            iv.class("pf-container")
+                            iv.p { iv => iv.class("pf-mono-muted"); iv.text("Loading Admin Studio...") }
+                        }
+                    }
+                },
+            )
+        }
+        pf_shared.draw_footer(true, mut v)
+    }
+    let h = make_head("Admin Studio — Mahim Masrafi", "Portfolio CMS Admin Panel.", "", assets, false)
+    h.robots = "noindex, nofollow"
+    h.module_script("/admin-upload.js")
+    let d = web.Document.from_view(move h, v)
+    d.in_sitemap = false
+    d
 }
 
 priv fn build_contact_page(assets: Assets, canonical: str) -> web.Document {
@@ -285,7 +331,7 @@ pub fn main() -> () needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std
     site.runtime_file = ".blood-web/js/blood-dom.min.js"
     site.emit_cf_headers = false
 
-    let css_files: [str; 3] = ["styles/tokens.css", "styles/layout.css", "styles/motion.css"]
+    let css_files: [str; 4] = ["styles/tokens.css", "styles/layout.css", "styles/motion.css", "styles/admin.css"]
     let assets = Assets {
         css: site.add_css_bundle("portfolio.css", css_files)?,
         gpu_js: site.add_asset("blood-gpu.min.js", ".blood-web/js/blood-gpu.min.js")?,
@@ -297,6 +343,7 @@ pub fn main() -> () needs { std.sys.Fs, std.sys.Stdio, std.sys.Env } fails { std
     site.add_page("/gallery/", build_gallery_page(assets, site.canonical("/gallery/")))
     site.add_page("/about/", build_about_page(assets, site.canonical("/about/")))
     site.add_page("/contact/", build_contact_page(assets, site.canonical("/contact/")))
+    site.add_page("/admin/", build_admin_page(assets))
     site.add_page("/404.html", build_not_found_page(assets))
 
     let rep = site.build()?

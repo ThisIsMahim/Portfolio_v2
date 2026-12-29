@@ -1,7 +1,8 @@
-/// Interactive Darkroom Photography Gallery island (`entry: "gallery"`) with true multi-column masonry & lightbox.
+/// Interactive Darkroom Photography Gallery island (`entry: "gallery"`) with live MongoDB hydration, masonry & lightbox.
 namespace pf_app
 
 priv const GAL_REQ_KEY: u32 = 11u32
+priv const GAL_REQ_LOAD: u32 = 61u32
 
 @derive(Copy, Eq, Show)
 pub enum GalMsg {
@@ -11,21 +12,22 @@ pub enum GalMsg {
     Next
 }
 
-@derive(Copy)
 pub struct GalState {
     pub active_idx: Option<u64>
+    pub photos: Vec<pf_shared.Photo>
 }
 
 pub fn gal_new(_init: str) -> GalState {
-    GalState { active_idx: .None }
+    GalState { active_idx: .None, photos: pf_shared.all_photos() }
 }
 
 pub fn gal_init(mut _s: GalState, mut cmds: web.Cmds<GalMsg>) {
     cmds.subscribe(GAL_REQ_KEY, "keydown")
+    cmds.fetch_get(GAL_REQ_LOAD, "/api/gallery")
 }
 
 pub fn gal_draw(s: GalState, mut v: web.View<GalMsg>) {
-    let photos = pf_shared.all_photos()
+    let total = s.photos.len()
     v.div { v =>
         v.class("pf-page-pad")
         v.div { v =>
@@ -43,14 +45,14 @@ pub fn gal_draw(s: GalState, mut v: web.View<GalMsg>) {
                 }
                 v.span { v =>
                     v.class("pf-mono-muted")
-                    v.text("08 Curated Frames · Click any photograph to inspect")
+                    v.text("${total} Curated Frames · Click any photograph to inspect")
                 }
             }
 
             v.div { v =>
                 v.class("pf-gallery-masonry")
-                for i in 0..photos.len() {
-                    let ph = photos[i]
+                for i in 0..total {
+                    let ph = s.photos[i]
                     v.button { v =>
                         v.type_attr("button")
                         v.class("pf-frame-card")
@@ -63,7 +65,6 @@ pub fn gal_draw(s: GalState, mut v: web.View<GalMsg>) {
                             v.span { v => v.class("pf-vf pf-vf--bl"); v.aria_hidden() }
                             v.span { v => v.class("pf-vf pf-vf--br"); v.aria_hidden() }
                             v.img(ph.thumb, ph.title) { v =>
-                                v.attr("loading", "lazy")
                                 v.attr("decoding", "async")
                             }
                             v.span { v => v.class("pf-frame-card__pill"); v.text("Open Frame") }
@@ -79,8 +80,8 @@ pub fn gal_draw(s: GalState, mut v: web.View<GalMsg>) {
         }
 
         if s.active_idx is .Some(idx) {
-            if idx < photos.len() {
-                let ph = photos[idx]
+            if idx < total {
+                let ph = s.photos[idx]
                 v.div { v =>
                     v.class("pf-lightbox")
                     v.role("dialog")
@@ -89,7 +90,7 @@ pub fn gal_draw(s: GalState, mut v: web.View<GalMsg>) {
                         v.class("pf-lightbox__panel")
                         v.div { v =>
                             v.class("pf-lightbox__top")
-                            v.span { v => v.class("pf-mono-idx"); v.text("${ph.index} / 08 · ${ph.title}") }
+                            v.span { v => v.class("pf-mono-idx"); v.text("${ph.index} / ${total} · ${ph.title}") }
                             v.button { v =>
                                 v.type_attr("button")
                                 v.class("pf-pill pf-pill--ghost")
@@ -127,7 +128,8 @@ pub fn gal_draw(s: GalState, mut v: web.View<GalMsg>) {
 }
 
 pub fn gal_on(mut s: GalState, move msg: GalMsg, _ev: web.Event, mut _cmds: web.Cmds<GalMsg>) -> bool {
-    let total = pf_shared.all_photos().len()
+    let total = s.photos.len()
+    if total == 0u64 { return false }
     match msg {
         .Open(i) => { s.active_idx = .Some(i); true }
         .Close => { s.active_idx = .None; true }
@@ -152,10 +154,10 @@ pub fn gal_on(mut s: GalState, move msg: GalMsg, _ev: web.Event, mut _cmds: web.
 
 pub fn gal_notify(mut s: GalState, kind: u32, req_id: u32, payload: str, mut _cmds: web.Cmds<GalMsg>) -> bool {
     let ev = web.HostEvent.decode(kind, req_id, payload)
-    let total = pf_shared.all_photos().len()
+    let total = s.photos.len()
     match ev {
         .WindowKey(_, k) => {
-            if s.active_idx is .Some(i) {
+            if s.active_idx is .Some(i) && total > 0u64 {
                 if k.key == "Escape" { s.active_idx = .None; return true }
                 if k.key == "ArrowLeft" {
                     let next = if i == 0u64 { total - 1u64 } else { i - 1u64 }
@@ -166,6 +168,18 @@ pub fn gal_notify(mut s: GalState, kind: u32, req_id: u32, payload: str, mut _cm
                     let next = if i + 1u64 >= total { 0u64 } else { i + 1u64 }
                     s.active_idx = .Some(next)
                     return true
+                }
+            }
+            false
+        }
+        .FetchOk(_, reply) => {
+            if reply.status >= 200u32 && reply.status < 300u32 {
+                let parsed = try std.json.decode<pf_shared.PhotosResp>(reply.body)
+                if parsed is .Ok(resp) {
+                    if !resp.items.is_empty() {
+                        s.photos = move resp.items
+                        return true
+                    }
                 }
             }
             false

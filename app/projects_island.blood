@@ -1,5 +1,7 @@
-/// Interactive Selected Works archive island (`entry: "projects"`) with live category filtering.
+/// Interactive Selected Works archive island (`entry: "projects"`) with live MongoDB hydration & category filtering.
 namespace pf_app
+
+priv const PROJ_REQ_LOAD: u32 = 51u32
 
 @derive(Copy, Eq, Show)
 pub enum ProjFilter {
@@ -16,16 +18,18 @@ pub enum ProjMsg {
     Filter(ProjFilter)
 }
 
-@derive(Copy)
 pub struct ProjState {
     pub filter: ProjFilter
+    pub projects: Vec<pf_shared.Project>
 }
 
 pub fn proj_new(_init: str) -> ProjState {
-    ProjState { filter: .All }
+    ProjState { filter: .All, projects: pf_shared.all_projects() }
 }
 
-pub fn proj_init(mut _s: ProjState, mut _cmds: web.Cmds<ProjMsg>) {}
+pub fn proj_init(mut _s: ProjState, mut cmds: web.Cmds<ProjMsg>) {
+    cmds.fetch_get(PROJ_REQ_LOAD, "/api/projects")
+}
 
 priv fn proj_matches(f: ProjFilter, slug: str) -> bool {
     match f {
@@ -48,7 +52,7 @@ priv fn draw_filter_btn(cur: ProjFilter, target: ProjFilter, label: str, mut v: 
 }
 
 pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
-    let projects = pf_shared.all_projects()
+    let total = s.projects.len()
     v.div { v =>
         v.class("pf-page-pad")
         v.div { v =>
@@ -68,7 +72,7 @@ pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
                     v.class("pf-filter-bar")
                     v.role("tablist")
                     v.aria_label("Filter projects by category")
-                    draw_filter_btn(s.filter, .All, "All (08)", mut v)
+                    draw_filter_btn(s.filter, .All, "All (${total})", mut v)
                     draw_filter_btn(s.filter, .Ecommerce, "E-Commerce", mut v)
                     draw_filter_btn(s.filter, .Commercial, "Commercial", mut v)
                     draw_filter_btn(s.filter, .Saas, "SaaS & AI", mut v)
@@ -80,9 +84,9 @@ pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
             v.div { v =>
                 v.class("pf-works-grid")
                 let shown: u64 = 0u64
-                for i in 0..projects.len() {
-                    if proj_matches(s.filter, projects[i].category_slug) {
-                        pf_shared.draw_project_card<ProjMsg>(projects[i], (shown % 2u64) == 1u64, mut v)
+                for i in 0..total {
+                    if proj_matches(s.filter, s.projects[i].category_slug) {
+                        pf_shared.draw_project_card<ProjMsg>(s.projects[i], (shown % 2u64) == 1u64, mut v)
                         shown += 1u64
                     }
                 }
@@ -93,7 +97,7 @@ pub fn proj_draw(s: ProjState, mut v: web.View<ProjMsg>) {
                 v.div { v =>
                     v.h2 { v => v.text("More experiments on GitHub.") }
                     v.p { v =>
-                        v.text("Beyond these 8 featured builds, explore open-source experiments, mobile apps, and 3D prototypes.")
+                        v.text("Beyond these featured builds, explore open-source experiments, mobile apps, and 3D prototypes.")
                     }
                 }
                 v.a("https://github.com/ThisIsMahim") { v =>
@@ -115,6 +119,21 @@ pub fn proj_on(mut s: ProjState, move msg: ProjMsg, _ev: web.Event, mut _cmds: w
     }
 }
 
-pub fn proj_notify(mut _s: ProjState, _kind: u32, _req_id: u32, _payload: str, mut _cmds: web.Cmds<ProjMsg>) -> bool {
-    false
+pub fn proj_notify(mut s: ProjState, kind: u32, req_id: u32, payload: str, mut _cmds: web.Cmds<ProjMsg>) -> bool {
+    let ev = web.HostEvent.decode(kind, req_id, payload)
+    match ev {
+        .FetchOk(_, reply) => {
+            if reply.status >= 200u32 && reply.status < 300u32 {
+                let parsed = try std.json.decode<pf_shared.ProjectsResp>(reply.body)
+                if parsed is .Ok(resp) {
+                    if !resp.items.is_empty() {
+                        s.projects = move resp.items
+                        return true
+                    }
+                }
+            }
+            false
+        }
+        _ => false,
+    }
 }

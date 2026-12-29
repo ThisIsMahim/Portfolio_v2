@@ -1,0 +1,147 @@
+/// Public About page island (`entry: "about"`) — renders instant SSR fallback and live-hydrates from /api/about.
+namespace pf_app
+
+priv const ABT_REQ_LOAD: u32 = 41u32
+
+@derive(Copy, Eq, Show)
+pub enum AboutMsg {
+    Noop
+}
+
+pub struct AboutState {
+    pub profile: pf_shared.AboutProfile
+}
+
+pub fn about_new(_init: str) -> AboutState {
+    AboutState { profile: pf_shared.default_about_profile() }
+}
+
+pub fn about_init(mut _s: AboutState, mut cmds: web.Cmds<AboutMsg>) {
+    cmds.fetch_get(ABT_REQ_LOAD, "/api/about")
+}
+
+priv fn draw_about_timeline(title: str, eyebrow: str, items: Vec<pf_shared.TimelineEntry>, mut v: web.View<AboutMsg>) {
+    v.section { v =>
+        v.class("pf-dossier-block")
+        v.div { v =>
+            v.class("pf-dossier-block__head")
+            v.p { v => v.class("pf-eyebrow"); v.text(eyebrow) }
+            v.h2 { v => v.class("pf-dossier-h2"); v.text(title) }
+        }
+        v.div { v =>
+            v.class("pf-timeline")
+            for i in 0..items.len() {
+                let it = items[i]
+                v.article { v =>
+                    v.class("pf-timeline__item")
+                    v.span { v => v.class("pf-timeline__period"); v.text(it.period) }
+                    v.div { v =>
+                        v.class("pf-timeline__content")
+                        v.h3 { v => v.class("pf-timeline__role"); v.text(it.role) }
+                        v.p { v => v.class("pf-timeline__org"); v.text(it.org) }
+                        v.p { v => v.class("pf-timeline__detail"); v.text(it.detail) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn about_draw(s: AboutState, mut v: web.View<AboutMsg>) {
+    let p = s.profile
+    v.div { v =>
+        v.class("pf-page-pad")
+        v.div { v =>
+            v.class("pf-container")
+
+            v.section { v =>
+                v.class("pf-page-hero")
+                v.p { v => v.class("pf-eyebrow"); v.text("About · C M Mahim Masrafi") }
+                v.h1 { v =>
+                    v.class("pf-display-h1")
+                    v.text(p.bio_headline)
+                }
+                v.p { v =>
+                    v.class("pf-lead pf-lead--wide")
+                    v.text(p.bio_text)
+                }
+                v.div { v =>
+                    v.class("pf-page-hero__actions")
+                    v.a("/contact/") { v =>
+                        v.class("pf-pill pf-pill--crimson pf-pill--lg")
+                        v.text("Inquire for Work ↗")
+                    }
+                }
+            }
+
+            draw_about_timeline("Work Experience", "01 · Experience", p.experience, mut v)
+            draw_about_timeline("Entrepreneurship & Ventures", "02 · Ventures", p.ventures, mut v)
+            draw_about_timeline("Education", "03 · Academic", p.education, mut v)
+
+            v.section { v =>
+                v.class("pf-dossier-block")
+                v.div { v =>
+                    v.class("pf-dossier-block__head")
+                    v.p { v => v.class("pf-eyebrow"); v.text("04 · Capabilities") }
+                    v.h2 { v => v.class("pf-dossier-h2"); v.text("Disciplines & Craft") }
+                }
+                v.div { v =>
+                    v.class("pf-skills-grid")
+                    for g_idx in 0..p.skills.len() {
+                        let g = p.skills[g_idx]
+                        v.div { v =>
+                            v.class("pf-skill-group")
+                            v.div { v =>
+                                v.class("pf-skill-group__head")
+                                v.span { v => v.class("pf-mono-accent"); v.text(g.index) }
+                                v.h3 { v => v.text(g.title) }
+                            }
+                            v.div { v =>
+                                v.class("pf-skill-list")
+                                for s_idx in 0..g.items.len() {
+                                    let sk = g.items[s_idx]
+                                    v.div { v =>
+                                        v.class("pf-skill-row")
+                                        v.div { v =>
+                                            v.class("pf-skill-row__top")
+                                            v.span { v => v.text(sk.name) }
+                                            v.span { v => v.class("pf-mono-muted"); v.text("${sk.level}%") }
+                                        }
+                                        v.div { v =>
+                                            v.class("pf-skill-bar")
+                                            v.div { v =>
+                                                v.class("pf-skill-bar__fill")
+                                                v.style_attr("--pct:${sk.level}%")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn about_on(mut _s: AboutState, move _msg: AboutMsg, _ev: web.Event, mut _cmds: web.Cmds<AboutMsg>) -> bool {
+    false
+}
+
+pub fn about_notify(mut s: AboutState, kind: u32, req_id: u32, payload: str, mut _cmds: web.Cmds<AboutMsg>) -> bool {
+    let ev = web.HostEvent.decode(kind, req_id, payload)
+    match ev {
+        .FetchOk(_, reply) => {
+            if reply.status >= 200u32 && reply.status < 300u32 {
+                let parsed = try std.json.decode<pf_shared.AboutProfile>(reply.body)
+                if parsed is .Ok(prof) {
+                    s.profile = move prof
+                    return true
+                }
+            }
+            false
+        }
+        _ => false,
+    }
+}
