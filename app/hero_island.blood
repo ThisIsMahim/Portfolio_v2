@@ -68,10 +68,14 @@ pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
         v.on_pointer_down(.PtrDown)
         v.on_pointer_leave(.PtrLeave)
 
-        // Visually hidden semantic H1 (visible MAHIM/MASRAFI is rendered as 2,800 GPU particles)
-        v.h1 { v =>
-            v.class("pf-sr-only")
-            v.text("Mahim Masrafi — Full Stack Engineer & Photographer")
+        // Restored Crisp Option B Stacked Typography (Cormorant Garamond + Syne 800, no font particles)
+        v.div { v =>
+            v.class("pf-hero__stack")
+            v.h1 { v =>
+                v.class("pf-hero__title")
+                v.span { v => v.class("pf-hero__first"); v.text("MAHIM") }
+                v.span { v => v.class("pf-hero__last"); v.text("MASRAFI") }
+            }
         }
 
         // Flush-Bottom Cutout Portraits (Default = Suit + Sunglasses; fades cleanly during particle morph)
@@ -96,16 +100,26 @@ pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
             v.aria_hidden()
         }
 
-        // Left & Right Cursor-Activated Portals (Left = See Projects, Right = See Gallery)
+        // Left & Right Cursor-Activated Portals with Editorial Copy
         v.a("/projects/") { v =>
             v.class(if is_cls { "pf-zone-portal pf-zone-portal--left is-visible" } else { "pf-zone-portal pf-zone-portal--left" })
             v.aria_label("See Projects")
-            v.span { v => v.class("pf-zone-portal__pill"); v.text("← See Projects") }
+            v.div { v =>
+                v.class("pf-zone-portal__card")
+                v.span { v => v.class("pf-zone-portal__eyebrow"); v.text("Full Stack Engineer") }
+                v.p { v => v.class("pf-zone-portal__copy"); v.text("Efficient at shipping scalable code, AI tools & interactive web systems.") }
+                v.span { v => v.class("pf-zone-portal__pill"); v.text("← See Projects") }
+            }
         }
         v.a("/gallery/") { v =>
             v.class(if is_pho { "pf-zone-portal pf-zone-portal--right is-visible" } else { "pf-zone-portal pf-zone-portal--right" })
             v.aria_label("See Gallery")
-            v.span { v => v.class("pf-zone-portal__pill"); v.text("See Gallery →") }
+            v.div { v =>
+                v.class("pf-zone-portal__card pf-zone-portal__card--right")
+                v.span { v => v.class("pf-zone-portal__eyebrow"); v.text("Visual Storyteller") }
+                v.p { v => v.class("pf-zone-portal__copy"); v.text("Sharp eye for light, framing, portraits & atmospheric stills.") }
+                v.span { v => v.class("pf-zone-portal__pill"); v.text("See Gallery →") }
+            }
         }
 
         // Mobile-only touch links (desktop uses cursor zones)

@@ -1,23 +1,11 @@
-/// WebGL2 GPU Particle Engine for interactive MAHIM/MASRAFI font disassembly
-/// and 3-portrait (Engineer <-> Classic <-> Photographer) particle morph transitions.
+/// Refined WebGL2 GPU Portrait Particle Morph Engine (4,500 color-matched RGBA particles).
+/// Smoothly dissolves outgoing portraits into fine, shimmering particles and reassembles them
+/// into the incoming portrait silhouette (Engineer <-> Classic <-> Photographer).
 namespace pf_app
 
 priv const PT_PROG_POINTS: u32 = 10u32
-priv const PT_VBO_FONT: u32 = 11u32
 priv const PT_VBO_PORTRAIT: u32 = 12u32
 priv const PT_STRIDE: u32 = 32u32 // 8 floats: x, y, size, alpha, r, g, b, glow
-
-@derive(Copy)
-pub struct FontParticle {
-    pub hx: f32
-    pub hy: f32
-    pub x: f32
-    pub y: f32
-    pub vx: f32
-    pub vy: f32
-    pub heat: f32
-    pub seed: f32
-}
 
 pub struct PortraitCloud {
     pub x: Vec<f32>
@@ -28,13 +16,9 @@ pub struct PortraitCloud {
 }
 
 pub struct ParticleStage {
-    pub font_ready: bool
     pub portrait_ready: bool
-    pub font_prog_inited: bool
     pub port_prog_inited: bool
-    pub font_vbo_inited: bool
     pub port_vbo_inited: bool
-    pub fonts: Vec<FontParticle>
     pub cloud_eng: PortraitCloud
     pub cloud_cls: PortraitCloud
     pub cloud_pho: PortraitCloud
@@ -46,13 +30,9 @@ pub struct ParticleStage {
 
 pub fn particle_stage_new() -> ParticleStage {
     ParticleStage {
-        font_ready: false,
         portrait_ready: false,
-        font_prog_inited: false,
         port_prog_inited: false,
-        font_vbo_inited: false,
         port_vbo_inited: false,
-        fonts: [],
         cloud_eng: PortraitCloud { x: [], y: [], r: [], g: [], b: [] },
         cloud_cls: PortraitCloud { x: [], y: [], r: [], g: [], b: [] },
         cloud_pho: PortraitCloud { x: [], y: [], r: [], g: [], b: [] },
@@ -64,9 +44,7 @@ pub fn particle_stage_new() -> ParticleStage {
 }
 
 pub fn particle_stage_reset_gl(mut st: ParticleStage) {
-    st.font_prog_inited = false
     st.port_prog_inited = false
-    st.font_vbo_inited = false
     st.port_vbo_inited = false
 }
 
@@ -118,32 +96,6 @@ priv fn decode_portrait_cloud(b64: str) -> PortraitCloud {
 }
 
 priv fn ensure_clouds(mut st: ParticleStage) {
-    if !st.font_ready {
-        let raw = decode_b64(FONT_CLOUD_B64)
-        let count = raw.len() / 2u64
-        let list = Vec.with_capacity<FontParticle>(count)
-        for i in 0..count {
-            let o = i * 2u64
-            let nx = raw[o].to_f32() / 255.0f32
-            let ny = raw[o + 1u64].to_f32() / 255.0f32
-            // Map font cloud [0..1]x[0..1] to upper-center Hero stage in normalized viewport coords
-            let hx = 0.14f32 + nx * 0.72f32
-            let hy = 0.78f32 - ny * 0.44f32
-            let seed = ((i * 2654435761u64) % 1000u64).to_f32() / 1000.0f32
-            list.push(FontParticle {
-                hx,
-                hy,
-                x: hx,
-                y: hy,
-                vx: 0.0f32,
-                vy: 0.0f32,
-                heat: 0.0f32,
-                seed,
-            })
-        }
-        st.fonts = move list
-        st.font_ready = true
-    }
     if !st.portrait_ready {
         st.cloud_eng = decode_portrait_cloud(PORTRAIT_ENG_B64)
         st.cloud_cls = decode_portrait_cloud(PORTRAIT_CLS_B64)
@@ -165,8 +117,8 @@ priv fn pt_vs() -> str {
     """
     #version 300 es
     precision highp float;
-    layout(location = 0) in vec4 a_pos; // x_ndc, y_ndc, size_px, alpha
-    layout(location = 1) in vec4 a_col; // r, g, b, glow
+    layout(location = 0) in vec4 a_pos;
+    layout(location = 1) in vec4 a_col;
     out vec4 v_col;
     out float v_alpha;
     out float v_glow;
@@ -192,10 +144,10 @@ priv fn pt_fs() -> str {
       vec2 c = gl_PointCoord - 0.5;
       float r2 = dot(c, c);
       if (r2 > 0.25) discard;
-      float core = smoothstep(0.25, 0.04, r2);
-      float halo = exp(-r2 * 14.0) * v_glow;
-      vec3 col = v_col.rgb + vec3(0.95, 0.22, 0.34) * halo * 0.55;
-      float a = clamp((core + halo * 0.45) * v_alpha, 0.0, 1.0);
+      float core = smoothstep(0.25, 0.03, r2);
+      float halo = exp(-r2 * 16.0) * v_glow;
+      vec3 col = v_col.rgb + vec3(0.95, 0.24, 0.36) * halo * 0.38;
+      float a = clamp((core + halo * 0.35) * v_alpha, 0.0, 1.0);
       fragColor = vec4(col, a);
     }
     """
@@ -203,113 +155,6 @@ priv fn pt_fs() -> str {
 
 priv fn pt_clamp(x: f32, lo: f32, hi: f32) -> f32 {
     if x < lo { lo } else if x > hi { hi } else { x }
-}
-
-/// Steps and renders the 2,800 interactive MAHIM/MASRAFI font particles onto the Hero canvas.
-pub fn particle_render_font(
-    mut st: ParticleStage,
-    mut buf: web.GpuBuf,
-    dt_s: f32,
-    time_s: f32,
-    vw: f32,
-    vh: f32,
-    dpr: f32,
-    ptr_x: f32,
-    ptr_y: f32,
-    scroll_p: f32,
-    reduced: bool,
-) {
-    ensure_clouds(mut st)
-    let count = st.fonts.len()
-    if count == 0u64 { return () }
-
-    let aspect = if vh > 1.0f32 { vw / vh } else { 1.77f32 }
-    let dt = pt_clamp(dt_s, 0.004f32, 0.033f32)
-    let repel_r = 0.145f32
-    let repel_r2 = repel_r * repel_r
-    let base_pt = pt_clamp((vw / 1440.0f32) * 3.8f32 * dpr, 2.2f32, 7.5f32)
-
-    let mb = std.bytes.Bytes.with_capacity(count * 32u64)
-
-    for i in 0..count {
-        let p = st.fonts[i]
-        // Scroll dispersion: as user scrolls past hero, font particles drift upward & fan outward
-        let angle = p.seed * 6.28318f32
-        let disp = scroll_p * scroll_p * (0.28f32 + p.seed * 0.42f32)
-        let tx = p.hx + std.f32.cos(angle) * disp * 0.8f32
-        let ty = p.hy + (0.22f32 + std.f32.sin(angle) * 0.35f32) * disp
-
-        if !reduced {
-            // Cursor repulsion + swirling vortex
-            let dx = (p.x - ptr_x) * aspect
-            let dy = p.y - ptr_y
-            let d2 = dx * dx + dy * dy
-            if d2 < repel_r2 && d2 > 0.000001f32 {
-                let d = std.f32.sqrt(d2)
-                let f = (1.0f32 - d / repel_r)
-                let push = f * f * 5.8f32 * dt
-                let nx = dx / d
-                let ny = dy / d
-                // Radial blast + swirl
-                p.vx = p.vx + (nx * push - ny * push * 0.65f32) / aspect
-                p.vy = p.vy + (ny * push + nx * push * 0.65f32)
-                p.heat = pt_clamp(p.heat + f * 0.85f32, 0.0f32, 1.0f32)
-            }
-
-            // Harmonic spring back to target glyph position
-            let spring = 14.5f32
-            let damp = 0.84f32
-            p.vx = (p.vx + (tx - p.x) * spring * dt) * damp
-            p.vy = (p.vy + (ty - p.y) * spring * dt) * damp
-            p.x = p.x + p.vx * dt * 5.5f32
-            p.y = p.y + p.vy * dt * 5.5f32
-            p.heat = p.heat * 0.92f32
-        } else {
-            p.x = tx
-            p.y = ty
-            p.heat = 0.0f32
-        }
-
-        // Subtle organic shimmer
-        let shimmer = 0.86f32 + 0.14f32 * std.f32.sin(time_s * 2.2f32 + p.seed * 19.0f32)
-        let alpha = pt_clamp((1.0f32 - scroll_p * 0.92f32) * shimmer, 0.0f32, 1.0f32)
-        let ndc_x = p.x * 2.0f32 - 1.0f32
-        let ndc_y = p.y * 2.0f32 - 1.0f32
-        let size = base_pt * (1.0f32 + p.heat * 0.85f32 + scroll_p * 0.5f32)
-
-        // Bone ivory (#f4efe8) flashing arterial crimson (#ff3b58) when disturbed
-        let cr = 0.957f32 + (1.000f32 - 0.957f32) * p.heat
-        let cg = 0.937f32 + (0.210f32 - 0.937f32) * p.heat
-        let cb = 0.910f32 + (0.330f32 - 0.910f32) * p.heat
-
-        mb.push_u32_le(std.f32.to_bits(ndc_x))
-        mb.push_u32_le(std.f32.to_bits(ndc_y))
-        mb.push_u32_le(std.f32.to_bits(size))
-        mb.push_u32_le(std.f32.to_bits(alpha))
-        mb.push_u32_le(std.f32.to_bits(cr))
-        mb.push_u32_le(std.f32.to_bits(cg))
-        mb.push_u32_le(std.f32.to_bits(cb))
-        mb.push_u32_le(std.f32.to_bits(p.heat))
-
-        st.fonts[i] = p
-    }
-
-    let packed = std.bytes.Bytes.into_vec(move mb)
-    if !st.font_prog_inited {
-        buf.create_program(PT_PROG_POINTS, pt_vs(), pt_fs())
-        st.font_prog_inited = true
-    }
-    if !st.font_vbo_inited {
-        buf.create_buffer(PT_VBO_FONT, packed.view_of(), true)
-        st.font_vbo_inited = true
-    } else {
-        buf.update_buffer(PT_VBO_FONT, 0u32, packed.view_of())
-    }
-    buf.set_blend(web.GPU_BLEND_ALPHA)
-    buf.use_program(PT_PROG_POINTS)
-    buf.bind_attrib(PT_VBO_FONT, 0u32, 4u32, PT_STRIDE, 0u32)
-    buf.bind_attrib(PT_VBO_FONT, 1u32, 4u32, PT_STRIDE, 16u32)
-    buf.draw_arrays(web.GPU_POINTS, 0u32, count.to_u32())
 }
 
 priv fn pick_x(st: ParticleStage, who: u8, i: u64) -> f32 {
@@ -328,8 +173,7 @@ priv fn pick_b(st: ParticleStage, who: u8, i: u64) -> f32 {
     if who == 1u8 { st.cloud_cls.b[i] } else if who == 2u8 { st.cloud_pho.b[i] } else { st.cloud_eng.b[i] }
 }
 
-/// Steps and renders the 3,200 colored portrait morph particles onto the foreground portrait canvas.
-/// Returns `true` while actively morphing so the Hero can crossfade the crisp `<img>` cleanly.
+/// Steps and renders the 4,500 fine colored portrait morph particles onto `#pf-portrait-particles`.
 pub fn particle_render_portrait(
     mut st: ParticleStage,
     dt_s: f32,
@@ -346,7 +190,7 @@ pub fn particle_render_portrait(
     if count == 0u64 { return false }
 
     if st.morphing {
-        let step = if reduced { 1.0f32 } else { pt_clamp(dt_s, 0.004f32, 0.04f32) * 1.45f32 }
+        let step = if reduced { 1.0f32 } else { pt_clamp(dt_s, 0.004f32, 0.04f32) * 1.55f32 }
         st.morph_t = st.morph_t + step
         if st.morph_t >= 1.0f32 {
             st.morph_t = 1.0f32
@@ -358,22 +202,20 @@ pub fn particle_render_portrait(
     buf.resize(vw, vh, dpr)
     buf.clear_color(0.0f32, 0.0f32, 0.0f32, 0.0f32)
 
-    if !st.morphing && scroll_p < 0.05f32 {
-        // Clear overlay cleanly when resting at full photographic sharpness
+    if !st.morphing && scroll_p < 0.06f32 {
         cmds.gpu_owned("#pf-portrait-particles", buf.to_vec())
         return false
     }
 
-    // Smooth ease-in-out + bell-curve swirl burst during transition
+    // Quintic smoothstep for ultra-silky deceleration + restrained sculptural burst
     let t = st.morph_t
-    let ease = t * t * (3.0f32 - 2.0f32 * t)
+    let ease = t * t * t * (t * (t * 6.0f32 - 15.0f32) + 10.0f32)
     let burst = std.f32.sin(t * 3.1415926f32)
-    let scroll_burst = pt_clamp(scroll_p * 1.4f32, 0.0f32, 1.0f32)
+    let scroll_burst = pt_clamp((scroll_p - 0.05f32) * 1.35f32, 0.0f32, 1.0f32)
 
-    // Align portrait particle box to the centered flush-bottom portrait stage
     let stage_w_frac = pt_clamp(440.0f32 / (if vw > 1.0f32 { vw } else { 1280.0f32 }), 0.24f32, 0.72f32)
-    let stage_h_frac = 0.74f32
-    let pt_size = pt_clamp((vw / 1440.0f32) * 4.4f32 * dpr, 2.8f32, 8.5f32)
+    let stage_h_frac = 0.76f32
+    let pt_size = pt_clamp((vw / 1440.0f32) * 3.4f32 * dpr, 2.2f32, 6.2f32)
 
     let mb = std.bytes.Bytes.with_capacity(count * 32u64)
     for i in 0..count {
@@ -390,15 +232,15 @@ pub fn particle_render_portrait(
         let db = pick_b(st, st.cur_persona, i)
 
         let seed = ((i * 2654435761u64) % 1000u64).to_f32() / 1000.0f32
-        let ang = seed * 6.28318f32 + time_s * 1.6f32
-        let swirl = burst * (0.045f32 + seed * 0.095f32) + scroll_burst * scroll_burst * (0.08f32 + seed * 0.22f32)
+        let ang = seed * 6.28318f32 + time_s * 1.3f32
+        // Refined, tighter swirl so the human silhouette remains artistic and legible mid-morph
+        let swirl = burst * (0.024f32 + seed * 0.058f32) + scroll_burst * scroll_burst * (0.06f32 + seed * 0.18f32)
 
         let mx = sx + (dx - sx) * ease
         let my = sy + (dy - sy) * ease
 
-        // Map [0..1] portrait coords -> NDC centered horizontally, flush at bottom (-1.0)
         let vx = 0.5f32 + (mx - 0.5f32) * stage_w_frac + std.f32.cos(ang) * swirl
-        let vy = (1.0f32 - my) * stage_h_frac + std.f32.sin(ang) * swirl + scroll_burst * 0.14f32
+        let vy = (1.0f32 - my) * stage_h_frac + std.f32.sin(ang) * swirl + scroll_burst * 0.12f32
 
         let ndc_x = vx * 2.0f32 - 1.0f32
         let ndc_y = vy * 2.0f32 - 1.0f32
@@ -407,10 +249,10 @@ pub fn particle_render_portrait(
         let cg = sg + (dg - sg) * ease
         let cb = sb + (db - sb) * ease
 
-        let alpha_morph = if st.morphing { pt_clamp(burst * 1.45f32 + 0.18f32, 0.0f32, 1.0f32) } else { 0.0f32 }
-        let alpha_scroll = scroll_burst * (1.0f32 - scroll_p * 0.85f32) * 0.72f32
+        let alpha_morph = if st.morphing { pt_clamp(burst * 1.55f32 + 0.12f32, 0.0f32, 1.0f32) } else { 0.0f32 }
+        let alpha_scroll = scroll_burst * (1.0f32 - scroll_p * 0.85f32) * 0.65f32
         let alpha = pt_clamp(if alpha_morph > alpha_scroll { alpha_morph } else { alpha_scroll }, 0.0f32, 1.0f32)
-        let size = pt_size * (1.0f32 + burst * 0.45f32)
+        let size = pt_size * (1.0f32 + burst * 0.32f32)
 
         mb.push_u32_le(std.f32.to_bits(ndc_x))
         mb.push_u32_le(std.f32.to_bits(ndc_y))
@@ -419,7 +261,7 @@ pub fn particle_render_portrait(
         mb.push_u32_le(std.f32.to_bits(cr))
         mb.push_u32_le(std.f32.to_bits(cg))
         mb.push_u32_le(std.f32.to_bits(cb))
-        mb.push_u32_le(std.f32.to_bits(burst * 0.65f32))
+        mb.push_u32_le(std.f32.to_bits(burst * 0.45f32))
     }
 
     let packed = std.bytes.Bytes.into_vec(move mb)

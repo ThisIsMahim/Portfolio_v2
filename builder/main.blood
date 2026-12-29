@@ -82,9 +82,13 @@ priv fn build_home_page(assets: Assets, canonical: str) -> web.Document {
                     iv.section { iv =>
                         iv.id("pf-hero-root")
                         iv.class("pf-hero")
-                        iv.h1 { iv =>
-                            iv.class("pf-sr-only")
-                            iv.text("Mahim Masrafi — Full Stack Engineer & Photographer")
+                        iv.div { iv =>
+                            iv.class("pf-hero__stack")
+                            iv.h1 { iv =>
+                                iv.class("pf-hero__title")
+                                iv.span { iv => iv.class("pf-hero__first"); iv.text("MAHIM") }
+                                iv.span { iv => iv.class("pf-hero__last"); iv.text("MASRAFI") }
+                            }
                         }
                         iv.div { iv =>
                             iv.class("pf-hero__portrait-stage")

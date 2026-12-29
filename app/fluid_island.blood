@@ -198,21 +198,6 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     buf.uniform_4fv("u_ren", ren_u)
     buf.draw_fullscreen()
 
-    // Pass 3: Interactive 2,800-particle MAHIM / MASRAFI typography layer (behind portrait)
-    particle_render_font(
-        mut s.particles,
-        mut buf,
-        dt_s,
-        s.time_s,
-        vw,
-        vh,
-        dpr,
-        s.ptr_x,
-        s.ptr_y,
-        hero_p,
-        s.reduced,
-    )
-
     s.ping = !s.ping
     s.pulse_e = s.pulse_e * 0.90f32
     if s.pulse_e < 0.01f32 { s.pulse_e = 0.0f32 }
@@ -220,7 +205,7 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
 
     cmds.gpu_owned("#pf-blood-canvas", buf.to_vec())
 
-    // Pass 4: 3,200-particle colored portrait morph overlay (in front of portrait during transitions & scroll)
+    // Pass 3: 4,500-particle colored portrait morph overlay
     let _ = particle_render_portrait(
         mut s.particles,
         dt_s,
