@@ -82,23 +82,28 @@ priv fn build_home_page(assets: Assets, canonical: str) -> web.Document {
                     iv.section { iv =>
                         iv.id("pf-hero-root")
                         iv.class("pf-hero")
-                        iv.div { iv =>
-                            iv.class("pf-hero__stack")
-                            iv.h1 { iv =>
-                                iv.class("pf-hero__title")
-                                iv.span { iv => iv.class("pf-hero__first"); iv.text("MAHIM") }
-                                iv.span { iv => iv.class("pf-hero__last"); iv.text("MASRAFI") }
-                            }
+                        iv.h1 { iv =>
+                            iv.class("pf-sr-only")
+                            iv.text("Mahim Masrafi — Full Stack Engineer & Photographer")
                         }
                         iv.div { iv =>
                             iv.class("pf-hero__portrait-stage")
-                            iv.img("/assets/coder-profile.webp", "Mahim Masrafi — Software Engineer") { iv =>
+                            iv.img("/assets/coder-profile.webp", "Mahim Masrafi — Engineer") { iv =>
                                 iv.class("pf-hero__portrait is-active")
                             }
+                        }
+                        iv.canvas { iv =>
+                            iv.id("pf-portrait-particles")
+                            iv.class("pf-portrait-particles")
+                            iv.aria_hidden()
                         }
                     }
                 },
             )
+            v.div { v =>
+                v.class("pf-hero-crest")
+                v.aria_hidden()
+            }
             v.div { v =>
                 v.class("pf-below-fold")
                 pf_shared.draw_home_featured_works(mut v)

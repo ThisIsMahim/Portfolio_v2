@@ -18,14 +18,10 @@ pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
             v.a("/") { v =>
                 v.class("pf-brand")
                 v.aria_label("Mahim Masrafi — Home")
-                v.img("/assets/logo-transparent.webp", "Mahim Masrafi logo") { v =>
+                v.img("/assets/logo-transparent.webp", "Mahim Masrafi") { v =>
                     v.class("pf-brand__logo")
-                    v.width_attr("40")
-                    v.height_attr("40")
-                }
-                v.span { v =>
-                    v.class("pf-brand__name")
-                    v.text("Mahim Masrafi")
+                    v.width_attr("44")
+                    v.height_attr("44")
                 }
             }
 
@@ -60,6 +56,11 @@ pub fn draw_navbar(active_route: str, mut v: web.View<web.NoMsg>) {
             }
         }
 
+        v.div { v =>
+            v.id("pf-scroll-thread")
+            v.class("pf-scroll-thread")
+            v.aria_hidden()
+        }
         v.div { v =>
             v.id("pf-mobile-drawer")
             v.class("pf-mobile-drawer")

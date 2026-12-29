@@ -102,7 +102,8 @@ pub fn draw_home_featured_works(mut v: web.View<web.NoMsg>) {
 pub fn draw_home_darkroom_peek(mut v: web.View<web.NoMsg>) {
     let photos = all_photos()
     v.section { v =>
-        v.class("pf-section")
+        v.id("darkroom-peek")
+        v.class("pf-section pf-section--peek")
         v.div { v =>
             v.class("pf-container")
 

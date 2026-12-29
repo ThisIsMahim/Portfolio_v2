@@ -46,11 +46,44 @@
     var(--bg-matte);
 }
 
+.pf-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.pf-scroll-thread {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, var(--crimson), var(--crimson-bright));
+  transform-origin: left center;
+  transform: scaleX(var(--scroll-total, 0));
+  will-change: transform;
+  pointer-events: none;
+}
+
+.pf-hero-crest {
+  position: relative;
+  z-index: 4;
+  height: 76px;
+  margin-top: -76px;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 110% at 50% 100%, var(--bg-matte) 62%, transparent 63%);
+}
+
 .pf-below-fold {
   position: relative;
   z-index: 3;
   background: var(--bg-matte);
-  border-top: 1px solid var(--hairline);
 }
 
 .pf-container {
@@ -262,7 +295,7 @@
   margin-top: 10px;
 }
 
-/* ── Option B Hero: Stacked Monumental Type + Flush-Bottom Sunglasses Portrait ── */
+/* ── Pure Cursor-Driven 3-Zone Particle Hero ──────────────────────────── */
 
 .pf-hero {
   position: relative;
@@ -276,69 +309,20 @@
   user-select: none;
 }
 
-.pf-hero__stack {
-  position: absolute;
-  inset: 72px 0 0;
-  z-index: 1;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding-bottom: 20vh;
-}
-
-.pf-hero__title {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  color: var(--ivory);
-  text-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
-}
-
-.pf-hero__first {
-  font-family: var(--font-serif);
-  font-size: clamp(5.2rem, 15.2vw, 15rem);
-  font-weight: 500;
-  line-height: 0.82;
-  letter-spacing: 0.01em;
-  transform: translate3d(
-    calc(var(--px) * -18px - var(--scroll-hero) * 60px),
-    calc(var(--py) * -10px),
-    0
-  );
-  transition: transform 0.35s var(--ease-expo);
-}
-
-.pf-hero__last {
-  font-family: var(--font-grotesque);
-  font-size: clamp(3.6rem, 11.4vw, 11.4rem);
-  font-weight: 800;
-  line-height: 0.88;
-  letter-spacing: -0.04em;
-  margin-top: -0.02em;
-  transform: translate3d(
-    calc(var(--px) * 18px + var(--scroll-hero) * 60px),
-    calc(var(--py) * 10px),
-    0
-  );
-  transition: transform 0.35s var(--ease-expo);
-}
-
 .pf-hero__portrait-stage {
   position: relative;
   z-index: 2;
-  width: clamp(300px, 34vw, 500px);
-  height: min(74svh, 640px);
+  width: clamp(310px, 34vw, 500px);
+  height: min(76svh, 660px);
   pointer-events: none;
   transform: translate3d(
-    calc(var(--px) * 10px),
-    calc(var(--scroll-hero) * 42px),
+    calc(var(--px) * 12px),
+    calc(var(--scroll-hero) * 165px),
     0
-  );
-  transition: transform 0.4s var(--ease-expo);
+  ) scale(calc(1 + var(--scroll-hero) * 0.08));
+  opacity: calc(1 - var(--scroll-hero) * 0.85);
+  transition: transform 0.25s var(--ease-expo);
+  will-change: transform, opacity;
 }
 
 .pf-hero__portrait {
@@ -351,175 +335,106 @@
   object-fit: contain;
   object-position: bottom center;
   opacity: 0;
-  transform: scale(0.97) translateY(12px);
-  filter: drop-shadow(0 18px 46px rgba(0, 0, 0, 0.82));
-  transition: opacity 0.55s var(--ease-silk), transform 0.65s var(--ease-expo);
+  transform: scale(0.98);
+  filter: drop-shadow(0 18px 46px rgba(0, 0, 0, 0.85));
+  transition: opacity 0.38s var(--ease-silk), transform 0.55s var(--ease-expo);
 }
 
 .pf-hero__portrait.is-active {
   opacity: 1;
-  transform: scale(1) translateY(0);
+  transform: scale(1);
 }
 
-/* Soft bottom obsidian feather so waist anchors seamlessly to the bottom border */
+.pf-hero__portrait-stage.is-morphing .pf-hero__portrait.is-active {
+  opacity: 0.06;
+  transform: scale(1.03);
+}
+
 .pf-hero__portrait-stage::after {
   content: '';
   position: absolute;
   left: -20%;
   right: -20%;
   bottom: 0;
-  height: 16%;
+  height: 18%;
   z-index: 3;
   pointer-events: none;
-  background: linear-gradient(180deg, transparent 0%, rgba(8, 6, 7, 0.88) 78%, var(--bg-matte) 100%);
+  background: linear-gradient(180deg, transparent 0%, rgba(8, 6, 7, 0.85) 75%, var(--bg-matte) 100%);
 }
 
-/* Side Persona Controls (High Contrast, Zero Slashes, Anchored Below Display Type) */
-.pf-hero__sides {
-  position: absolute;
-  inset: 72px 0 74px;
-  z-index: 4;
-  width: min(1280px, calc(100% - 48px));
-  margin-inline: auto;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+.pf-portrait-particles {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
   pointer-events: none;
 }
 
-.pf-persona-card {
-  pointer-events: auto;
+/* Cursor-Activated Left & Right Interactive Portals */
+.pf-zone-portal {
+  position: absolute;
+  top: 72px;
+  bottom: 0;
+  width: 34%;
+  z-index: 5;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 16px 20px;
-  border-radius: var(--radius-md);
+  align-items: center;
+  padding: 0 clamp(24px, 5vw, 72px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s var(--ease-expo);
+}
+
+.pf-zone-portal--left {
+  left: 0;
+  justify-content: flex-start;
+  background: linear-gradient(90deg, rgba(6, 4, 5, 0.65) 0%, transparent 100%);
+}
+
+.pf-zone-portal--right {
+  right: 0;
+  justify-content: flex-end;
+  background: linear-gradient(270deg, rgba(6, 4, 5, 0.65) 0%, transparent 100%);
+}
+
+.pf-zone-portal.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pf-zone-portal__pill {
+  padding: 13px 24px;
+  border-radius: var(--radius-pill);
   background: rgba(8, 6, 7, 0.88);
-  border: 1px solid var(--hairline-strong);
-  backdrop-filter: blur(14px);
-  max-width: 260px;
-  transition: border-color 0.3s ease, background 0.3s ease, transform 0.35s var(--ease-expo);
-}
-
-.pf-persona-card--right {
-  text-align: right;
-  align-items: flex-end;
-}
-
-.pf-persona-card.is-active,
-.pf-persona-card:hover {
-  border-color: rgba(225, 25, 55, 0.55);
-  background: rgba(8, 6, 7, 0.88);
-  transform: translateY(-3px);
-}
-
-.pf-persona-card__label {
+  border: 1px solid var(--crimson-bright);
+  color: var(--ivory);
   font-family: var(--font-mono);
   font-size: 0.78rem;
-  font-weight: 500;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--ivory);
-}
-
-.pf-persona-card.is-active .pf-persona-card__label {
-  color: var(--crimson-bright);
-}
-
-.pf-persona-card__sub {
-  margin: 0;
-  font-size: 0.82rem;
-  color: var(--ivory-soft);
-  line-height: 1.45;
-}
-
-.pf-persona-card__link {
-  margin-top: 4px;
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ivory);
-  border-bottom: 1px solid var(--hairline-strong);
-  padding-bottom: 2px;
-  transition: border-color 0.25s ease, color 0.25s ease;
-}
-
-.pf-persona-card__link:hover {
-  border-color: var(--crimson-bright);
-  color: var(--crimson-bright);
-}
-
-/* Bottom Architectural Hero Bar */
-.pf-hero__bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 5;
-  border-top: 1px solid var(--hairline);
-  background: rgba(8, 6, 7, 0.82);
   backdrop-filter: blur(12px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.6);
+  transform: translateY(8px);
+  transition: transform 0.35s var(--ease-expo), background 0.25s ease, color 0.25s ease;
 }
 
-.pf-hero__bar-inner {
-  width: min(1280px, calc(100% - 48px));
-  margin-inline: auto;
-  height: 54px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+.pf-zone-portal.is-visible .pf-zone-portal__pill {
+  transform: translateY(0);
 }
 
-.pf-hero__coords {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.16em;
-  color: var(--ivory-soft);
+.pf-zone-portal:hover .pf-zone-portal__pill {
+  background: var(--crimson);
+  color: #ffffff;
+  transform: scale(1.04);
 }
 
-.pf-hero__switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.pf-switch-btn {
-  padding: 5px 12px;
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--muted);
-  border: 1px solid transparent;
-  transition: all 0.25s ease;
-}
-
-.pf-switch-btn:hover {
-  color: var(--ivory);
-}
-
-.pf-switch-btn.is-active {
-  color: var(--ivory);
-  border-color: var(--crimson);
-  background: var(--crimson-soft);
-}
-
-.pf-explore-link {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ivory);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.pf-explore-link:hover {
-  color: var(--crimson-bright);
+.pf-hero__mobile-links {
+  display: none;
+  position: relative;
+  z-index: 6;
+  gap: 12px;
+  padding: 16px 20px 28px;
 }
 
 /* ── Editorial Sections & Typography ──────────────────────────────────── */
@@ -1402,11 +1317,39 @@
   .pf-hero__sides { display: none; }
 }
 
+/* Visible Scroll-Scrubbed Counter-Parallax & Horizontal Gallery Drift */
+#featured-works .pf-work-card:nth-child(odd) {
+  transform: translate3d(0, calc(var(--works-p, 0) * -44px), 0);
+  will-change: transform;
+}
+
+#featured-works .pf-work-card:nth-child(even) {
+  transform: translate3d(0, calc(var(--works-p, 0) * 44px), 0);
+  will-change: transform;
+}
+
+#featured-works .pf-work-card:hover {
+  transform: translate3d(0, -8px, 0);
+}
+
+.pf-section--peek {
+  overflow: hidden;
+}
+
+#darkroom-peek .pf-peek-grid {
+  transform: translate3d(calc(var(--gal-p, 0) * -64px), 0, 0);
+  transition: transform 0.12s linear;
+  will-change: transform;
+}
+
 @media (max-width: 768px) {
   .pf-works-grid { grid-template-columns: 1fr; }
   .pf-work-card--offset { margin-top: 0; }
+  #featured-works .pf-work-card:nth-child(odd),
+  #featured-works .pf-work-card:nth-child(even),
+  #darkroom-peek .pf-peek-grid { transform: none; }
   .pf-gallery-masonry { columns: 1; }
-  .pf-hero__coords { display: none; }
-  .pf-brand__name { display: none; }
+  .pf-zone-portal { display: none; }
+  .pf-hero__mobile-links { display: flex; }
   .pf-hero__portrait-stage { height: min(64svh, 480px); }
 }

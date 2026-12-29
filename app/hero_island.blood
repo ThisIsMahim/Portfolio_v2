@@ -1,13 +1,17 @@
-/// Option B Brutalist Editorial Hero island (`entry: "hero"`).
-/// Stacked serif + grotesque MAHIM / MASRAFI H1, sunglasses portrait default (`coder-profile.webp`),
-/// flush-bottom framing, zero slashes, and pointer parallax broadcast to the Hero-scoped WebGL2 fluid.
+/// Pure Cursor-Driven 3-Zone Hero island (`entry: "hero"`).
+/// Center (default) = Engineer (suit + sunglasses).
+/// Left (<36%) = Classic portrait + clickable "← See Projects" portal (/projects/).
+/// Right (>64%) = Photographer portrait + clickable "See Gallery →" portal (/gallery/).
+/// Typography MAHIM/MASRAFI & portrait morphs are rendered live in WebGL2 GPU particles.
 namespace pf_app
+
+priv const HERO_REQ_SETTLE: u32 = 31u32
 
 @derive(Copy, Eq, Show)
 pub enum Persona {
     Engineer
-    Photographer
     Classic
+    Photographer
 }
 
 @derive(Copy, Eq, Show)
@@ -15,16 +19,16 @@ pub enum HeroMsg {
     PtrMove
     PtrDown
     PtrLeave
-    SetPersona(Persona)
 }
 
 @derive(Copy)
 pub struct HeroState {
     pub persona: Persona
+    pub morphing: bool
 }
 
 pub fn hero_new(_init: str) -> HeroState {
-    HeroState { persona: .Engineer }
+    HeroState { persona: .Engineer, morphing: false }
 }
 
 pub fn hero_init(mut _s: HeroState, mut _cmds: web.Cmds<HeroMsg>) {}
@@ -32,8 +36,8 @@ pub fn hero_init(mut _s: HeroState, mut _cmds: web.Cmds<HeroMsg>) {}
 priv fn persona_attr(p: Persona) -> str {
     match p {
         .Engineer => "engineer",
-        .Photographer => "photographer",
         .Classic => "classic",
+        .Photographer => "photographer",
     }
 }
 
@@ -52,8 +56,9 @@ priv fn fmt_f32_3(x: f64) -> str {
 pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
     let p_str = persona_attr(s.persona)
     let is_eng = s.persona is .Engineer
-    let is_pho = s.persona is .Photographer
     let is_cls = s.persona is .Classic
+    let is_pho = s.persona is .Photographer
+    let stage_cls = if s.morphing { "pf-hero__portrait-stage is-morphing" } else { "pf-hero__portrait-stage" }
 
     v.section { v =>
         v.id("pf-hero-root")
@@ -63,88 +68,51 @@ pub fn hero_draw(s: HeroState, mut v: web.View<HeroMsg>) {
         v.on_pointer_down(.PtrDown)
         v.on_pointer_leave(.PtrLeave)
 
-        // Monumental Stacked Option B H1
-        v.div { v =>
-            v.class("pf-hero__stack")
-            v.h1 { v =>
-                v.class("pf-hero__title")
-                v.span { v => v.class("pf-hero__first"); v.text("MAHIM") }
-                v.span { v => v.class("pf-hero__last"); v.text("MASRAFI") }
-            }
+        // Visually hidden semantic H1 (visible MAHIM/MASRAFI is rendered as 2,800 GPU particles)
+        v.h1 { v =>
+            v.class("pf-sr-only")
+            v.text("Mahim Masrafi — Full Stack Engineer & Photographer")
         }
 
-        // Flush-Bottom Cutout Portraits (Default = Suit + Sunglasses)
+        // Flush-Bottom Cutout Portraits (Default = Suit + Sunglasses; fades cleanly during particle morph)
         v.div { v =>
-            v.class("pf-hero__portrait-stage")
-            v.img("/assets/coder-profile.webp", "Mahim Masrafi — Software Engineer") { v =>
+            v.class(stage_cls)
+            v.img("/assets/coder-profile.webp", "Mahim Masrafi — Engineer") { v =>
                 v.class(if is_eng { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
                 v.attr("fetchpriority", "high")
+            }
+            v.img("/assets/default-profile.webp", "Mahim Masrafi — Classic") { v =>
+                v.class(if is_cls { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
             }
             v.img("/assets/photographer-profile.webp", "Mahim Masrafi — Photographer") { v =>
                 v.class(if is_pho { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
             }
-            v.img("/assets/default-profile.webp", "Mahim Masrafi") { v =>
-                v.class(if is_cls { "pf-hero__portrait is-active" } else { "pf-hero__portrait" })
-            }
         }
 
-        // High-Contrast Left / Right Role Cards (Zero Slashes)
-        v.div { v =>
-            v.class("pf-hero__sides")
-            v.div { v =>
-                v.class(if is_eng { "pf-persona-card is-active" } else { "pf-persona-card" })
-                v.on_click(.SetPersona(.Engineer))
-                v.span { v => v.class("pf-persona-card__label"); v.text("Engineer") }
-                v.p { v => v.class("pf-persona-card__sub"); v.text("Full Stack · Founder · AI · 3D Systems") }
-                v.a("/projects/") { v =>
-                    v.class("pf-persona-card__link")
-                    v.text("Selected Works →")
-                }
-            }
-            v.div { v =>
-                v.class(if is_pho { "pf-persona-card pf-persona-card--right is-active" } else { "pf-persona-card pf-persona-card--right" })
-                v.on_click(.SetPersona(.Photographer))
-                v.span { v => v.class("pf-persona-card__label"); v.text("Photographer") }
-                v.p { v => v.class("pf-persona-card__sub"); v.text("Portraits · Street · Night · Visual Direction") }
-                v.a("/gallery/") { v =>
-                    v.class("pf-persona-card__link")
-                    v.text("Photography Archive →")
-                }
-            }
+        // Foreground WebGL2 Portrait Particle Morph Canvas
+        v.canvas { v =>
+            v.id("pf-portrait-particles")
+            v.class("pf-portrait-particles")
+            v.aria_hidden()
         }
 
-        // Clean Architectural Bottom Hero Bar
+        // Left & Right Cursor-Activated Portals (Left = See Projects, Right = See Gallery)
+        v.a("/projects/") { v =>
+            v.class(if is_cls { "pf-zone-portal pf-zone-portal--left is-visible" } else { "pf-zone-portal pf-zone-portal--left" })
+            v.aria_label("See Projects")
+            v.span { v => v.class("pf-zone-portal__pill"); v.text("← See Projects") }
+        }
+        v.a("/gallery/") { v =>
+            v.class(if is_pho { "pf-zone-portal pf-zone-portal--right is-visible" } else { "pf-zone-portal pf-zone-portal--right" })
+            v.aria_label("See Gallery")
+            v.span { v => v.class("pf-zone-portal__pill"); v.text("See Gallery →") }
+        }
+
+        // Mobile-only touch links (desktop uses cursor zones)
         v.div { v =>
-            v.class("pf-hero__bar")
-            v.div { v =>
-                v.class("pf-hero__bar-inner")
-                v.span { v => v.class("pf-hero__coords"); v.text("DHAKA, BD · 23.81°N") }
-                v.div { v =>
-                    v.class("pf-hero__switcher")
-                    v.button { v =>
-                        v.type_attr("button")
-                        v.class(if is_eng { "pf-switch-btn is-active" } else { "pf-switch-btn" })
-                        v.on_click(.SetPersona(.Engineer))
-                        v.text("Engineer")
-                    }
-                    v.button { v =>
-                        v.type_attr("button")
-                        v.class(if is_pho { "pf-switch-btn is-active" } else { "pf-switch-btn" })
-                        v.on_click(.SetPersona(.Photographer))
-                        v.text("Photographer")
-                    }
-                    v.button { v =>
-                        v.type_attr("button")
-                        v.class(if is_cls { "pf-switch-btn is-active" } else { "pf-switch-btn" })
-                        v.on_click(.SetPersona(.Classic))
-                        v.text("Classic")
-                    }
-                }
-                v.a("#featured-works") { v =>
-                    v.class("pf-explore-link")
-                    v.text("Explore ↓")
-                }
-            }
+            v.class("pf-hero__mobile-links")
+            v.a("/projects/") { v => v.class("pf-pill pf-pill--ghost"); v.text("← See Projects") }
+            v.a("/gallery/") { v => v.class("pf-pill pf-pill--ghost"); v.text("See Gallery →") }
         }
     }
 }
@@ -163,6 +131,15 @@ pub fn hero_on(mut s: HeroState, move msg: HeroMsg, ev: web.Event, mut cmds: web
             cmds.set_style_sel("#pf-hero-root", "--px", fmt_f32_3(px))
             cmds.set_style_sel("#pf-hero-root", "--py", fmt_f32_3(py))
             cmds.broadcast("ptr", "${fmt_f32_3(nx)},${fmt_f32_3(ny)},0")
+
+            let next_p = if nx < 0.36 { Persona.Classic } else if nx > 0.64 { Persona.Photographer } else { Persona.Engineer }
+            if next_p != s.persona {
+                s.persona = next_p
+                s.morphing = true
+                cmds.broadcast_sticky("persona", persona_attr(next_p))
+                cmds.timeout(HERO_REQ_SETTLE, 560u32)
+                return true
+            }
             false
         }
         .PtrDown => {
@@ -177,16 +154,28 @@ pub fn hero_on(mut s: HeroState, move msg: HeroMsg, ev: web.Event, mut cmds: web
         .PtrLeave => {
             cmds.set_style_sel("#pf-hero-root", "--px", "0")
             cmds.set_style_sel("#pf-hero-root", "--py", "0")
+            if !(s.persona is .Engineer) {
+                s.persona = .Engineer
+                s.morphing = true
+                cmds.broadcast_sticky("persona", "engineer")
+                cmds.timeout(HERO_REQ_SETTLE, 560u32)
+                return true
+            }
             false
-        }
-        .SetPersona(p) => {
-            s.persona = p
-            cmds.broadcast_sticky("persona", persona_attr(p))
-            true
         }
     }
 }
 
-pub fn hero_notify(mut _s: HeroState, _kind: u32, _req_id: u32, _payload: str, mut _cmds: web.Cmds<HeroMsg>) -> bool {
-    false
+pub fn hero_notify(mut s: HeroState, kind: u32, req_id: u32, payload: str, mut _cmds: web.Cmds<HeroMsg>) -> bool {
+    let ev = web.HostEvent.decode(kind, req_id, payload)
+    match ev {
+        .Timeout(_) => {
+            if s.morphing {
+                s.morphing = false
+                return true
+            }
+            false
+        }
+        _ => false,
+    }
 }

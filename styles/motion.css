@@ -1,25 +1,14 @@
-/* Portfolio v2 — Site-Wide Scroll Choreography & View Transitions */
+/* Portfolio v2 — Dramatic Artistic Scroll Choreography & View Transitions */
 
 @keyframes pf-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes pf-hero-rise {
-  from {
-    opacity: 0;
-    transform: translateY(28px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes pf-scroll-reveal {
   from {
     opacity: 0;
-    transform: translateY(38px);
+    transform: translateY(56px);
   }
   to {
     opacity: 1;
@@ -29,36 +18,22 @@
 
 @keyframes pf-curtain-unmask {
   from {
-    opacity: 0.15;
-    clip-path: inset(12% 0 0 0 round 12px);
-    transform: translateY(26px) scale(0.98);
+    opacity: 0.1;
+    clip-path: inset(26% 0 0 0 round 16px);
+    transform: translateY(44px) scale(0.95);
   }
   to {
     opacity: 1;
-    clip-path: inset(0 0 0 0 round 12px);
+    clip-path: inset(0 0 0 0 round 16px);
     transform: translateY(0) scale(1);
   }
 }
 
 @keyframes pf-bar-grow {
-  from {
-    transform: scaleX(0);
-  }
-  to {
-    transform: scaleX(1);
-  }
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
 }
 
-/* Above-the-fold entrance choreography */
-.pf-hero__title {
-  animation: pf-hero-rise 0.9s var(--ease-expo) 0.06s both;
-}
-
-.pf-hero__sides {
-  animation: pf-hero-rise 0.85s var(--ease-expo) 0.18s both;
-}
-
-/* Native GPU-composited Scroll-Driven Animations (Chromium / modern browsers) */
 @supports (animation-timeline: view()) {
   .pf-section-head,
   .pf-manifesto-grid,
@@ -68,24 +43,23 @@
   .pf-footer__cta-block {
     animation: pf-scroll-reveal linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 28%;
+    animation-range: entry 0% cover 34%;
   }
 
   .pf-work-card,
   .pf-frame-card {
     animation: pf-curtain-unmask linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 26%;
+    animation-range: entry 0% cover 32%;
   }
 
   .pf-skill-bar__fill {
     animation: pf-bar-grow linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 32%;
+    animation-range: entry 0% cover 36%;
   }
 }
 
-/* Smooth cross-document View Transitions */
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 0.35s;

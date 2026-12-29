@@ -1,6 +1,4 @@
-/// Hero-scoped WebGL2 crimson fluid island (`entry: "fluid"`).
-/// Updates `--scroll-hero` (0..1) so the Hero typography & fluid dissolve smoothly into matte obsidian on scroll,
-/// and pauses GPU rendering once scrolled past the Hero to save battery and guarantee zero bleed.
+/// Unified Hero WebGL2 Fluid + Interactive Font/Portrait Particle Engine + Smooth Lerped Scroll Controller.
 namespace pf_app
 
 priv const FL_REQ_RAF: u32 = 1u32
@@ -32,6 +30,8 @@ pub struct FluidState {
     pub vh: f32
     pub dpr: f32
     pub scroll_y: f32
+    pub smooth_scroll_y: f32
+    pub scroll_h: f32
     pub last_scroll_y: f32
     pub scroll_vel: f32
     pub ptr_x: f32
@@ -43,6 +43,7 @@ pub struct FluidState {
     pub pulse_e: f32
     pub persona: f32
     pub target_persona: f32
+    pub particles: ParticleStage
 }
 
 pub fn fluid_new(_init: str) -> FluidState {
@@ -57,6 +58,8 @@ pub fn fluid_new(_init: str) -> FluidState {
         vh: 720.0f32,
         dpr: 1.0f32,
         scroll_y: 0.0f32,
+        smooth_scroll_y: 0.0f32,
+        scroll_h: 3600.0f32,
         last_scroll_y: 0.0f32,
         scroll_vel: 0.0f32,
         ptr_x: 0.5f32,
@@ -68,6 +71,7 @@ pub fn fluid_new(_init: str) -> FluidState {
         pulse_e: 0.7f32,
         persona: 0.0f32,
         target_persona: 0.0f32,
+        particles: particle_stage_new(),
     }
 }
 
@@ -105,21 +109,38 @@ priv fn fl_clamp(x: f32, lo: f32, hi: f32) -> f32 {
     if x < lo { lo } else if x > hi { hi } else { x }
 }
 
-priv fn update_scroll_progress(s: FluidState, mut cmds: web.Cmds<FluidMsg>) {
+priv fn update_scroll_choreography(s: FluidState, mut cmds: web.Cmds<FluidMsg>) {
     let vh = if s.vh > 100.0f32 { s.vh } else { 800.0f32 }
-    let p = fl_clamp(s.scroll_y / (vh * 0.85f32), 0.0f32, 1.0f32)
-    let p_str = fmt_f32_3(p.to_f64())
-    cmds.set_style_sel("#pf-fluid-layer", "--scroll-hero", p_str.clone())
-    cmds.set_style_sel("#pf-fluid-vignette", "--scroll-hero", p_str.clone())
-    cmds.set_style_sel("#pf-hero-root", "--scroll-hero", p_str)
+    let max_s = if s.scroll_h > vh + 100.0f32 { s.scroll_h - vh } else { vh * 3.0f32 }
+
+    let hero_p = fl_clamp(s.smooth_scroll_y / (vh * 0.92f32), 0.0f32, 1.0f32)
+    let total_p = fl_clamp(s.smooth_scroll_y / max_s, 0.0f32, 1.0f32)
+
+    // Counter-parallax for Selected Works (-1..+1 around 1.0..2.2 vh)
+    let works_p = fl_clamp((s.smooth_scroll_y - vh * 0.85f32) / (vh * 1.25f32), -1.0f32, 1.0f32)
+    // Horizontal drift for Photography Peek (-1..+1 around 2.0..3.2 vh)
+    let gal_p = fl_clamp((s.smooth_scroll_y - vh * 1.95f32) / (vh * 1.10f32), -1.0f32, 1.0f32)
+
+    let hp_str = fmt_f32_3(hero_p.to_f64())
+    let tp_str = fmt_f32_3(total_p.to_f64())
+    let wp_str = fmt_f32_3(works_p.to_f64())
+    let gp_str = fmt_f32_3(gal_p.to_f64())
+
+    cmds.set_style_sel("#pf-fluid-layer", "--scroll-hero", hp_str.clone())
+    cmds.set_style_sel("#pf-fluid-vignette", "--scroll-hero", hp_str.clone())
+    cmds.set_style_sel("#pf-hero-root", "--scroll-hero", hp_str)
+    cmds.set_style_sel("#pf-scroll-thread", "--scroll-total", tp_str)
+    cmds.set_style_sel("#featured-works", "--works-p", wp_str)
+    cmds.set_style_sel("#darkroom-peek", "--gal-p", gp_str)
 }
 
 priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<FluidMsg>) {
     let vw = if s.vw < 32.0f32 { 1280.0f32 } else { s.vw }
     let vh = if s.vh < 32.0f32 { 720.0f32 } else { s.vh }
+    let hero_p = fl_clamp(s.smooth_scroll_y / (vh * 0.92f32), 0.0f32, 1.0f32)
 
-    // Skip GPU work once scrolled cleanly past the Hero
-    if s.scroll_y > vh * 1.15f32 && s.inited {
+    // Pause GPU rendering once scrolled cleanly past Hero
+    if s.smooth_scroll_y > vh * 1.15f32 && s.inited && !s.particles.morphing {
         return ()
     }
 
@@ -148,6 +169,7 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     let dst_fbo = if s.ping { FL_FBO_A } else { FL_FBO_B }
     let dst_tex = if s.ping { FL_TEX_A } else { FL_TEX_B }
 
+    // Pass 1: Ping-pong fluid wake advection
     buf.bind_fbo(dst_fbo)
     buf.viewport(0u32, 0u32, FL_SIM_SIZE, FL_SIM_SIZE)
     buf.set_blend(web.GPU_BLEND_NONE)
@@ -161,6 +183,7 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     buf.uniform_4fv("u_sim", sim_u)
     buf.draw_fullscreen()
 
+    // Pass 2: Sculpted crimson fluid surface
     buf.bind_fbo(0u32)
     buf.resize(vw, vh, dpr)
     buf.set_blend(web.GPU_BLEND_NONE)
@@ -168,12 +191,27 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     buf.bind_texture(0u32, dst_tex, "u_field")
     let red_f: f32 = if s.reduced { 1.0f32 } else { 0.0f32 }
     let ren_u: [f32; 12] = [
-        s.time_s, aspect, s.scroll_y / vh, red_f,
+        s.time_s, aspect, s.smooth_scroll_y / vh, red_f,
         s.ptr_x, s.ptr_y, s.persona, 1.0f32,
         vw * dpr, vh * dpr, 0.0f32, 0.0f32,
     ]
     buf.uniform_4fv("u_ren", ren_u)
     buf.draw_fullscreen()
+
+    // Pass 3: Interactive 2,800-particle MAHIM / MASRAFI typography layer (behind portrait)
+    particle_render_font(
+        mut s.particles,
+        mut buf,
+        dt_s,
+        s.time_s,
+        vw,
+        vh,
+        dpr,
+        s.ptr_x,
+        s.ptr_y,
+        hero_p,
+        s.reduced,
+    )
 
     s.ping = !s.ping
     s.pulse_e = s.pulse_e * 0.90f32
@@ -181,6 +219,19 @@ priv fn fluid_render_frame(mut s: FluidState, dt_s: f32, mut cmds: web.Cmds<Flui
     s.scroll_vel = s.scroll_vel * 0.85f32
 
     cmds.gpu_owned("#pf-blood-canvas", buf.to_vec())
+
+    // Pass 4: 3,200-particle colored portrait morph overlay (in front of portrait during transitions & scroll)
+    let _ = particle_render_portrait(
+        mut s.particles,
+        dt_s,
+        s.time_s,
+        vw,
+        vh,
+        dpr,
+        hero_p,
+        s.reduced,
+        mut cmds,
+    )
 }
 
 pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut cmds: web.Cmds<FluidMsg>) -> bool {
@@ -198,8 +249,12 @@ pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut
             s.last_scroll_y = sy
             s.scroll_y = sy
 
+            // Smooth spring-lerped scroll value for artistic inertia
+            let lerp = if s.reduced { 1.0f32 } else { fl_clamp(dt * 9.5f32, 0.08f32, 1.0f32) }
+            s.smooth_scroll_y = s.smooth_scroll_y + (s.scroll_y - s.smooth_scroll_y) * lerp
+
             if !s.hidden {
-                update_scroll_progress(s, mut cmds)
+                update_scroll_choreography(s, mut cmds)
                 fluid_render_frame(mut s, dt, mut cmds)
                 if !s.reduced {
                     s.raf_armed = true
@@ -222,7 +277,8 @@ pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut
             s.scroll_vel = fl_clamp((sy - s.last_scroll_y) * 0.015f32, -2.5f32, 2.5f32)
             s.last_scroll_y = sy
             s.scroll_y = sy
-            update_scroll_progress(s, mut cmds)
+            if sc.scroll_h > 0.0 { s.scroll_h = sc.scroll_h.to_f32() }
+            update_scroll_choreography(s, mut cmds)
         }
         .Media(_, reduced) => {
             s.reduced = reduced
@@ -241,6 +297,7 @@ pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut
         .GpuContextLost(_, lost) => {
             if lost {
                 s.inited = false
+                particle_stage_reset_gl(mut s.particles)
             } else if !s.hidden && !s.raf_armed {
                 s.raf_armed = true
                 cmds.raf(FL_REQ_RAF)
@@ -259,16 +316,24 @@ pub fn fluid_notify(mut s: FluidState, kind: u32, req_id: u32, payload: str, mut
                     }
                 }
             } else if b.topic == "persona" {
-                if b.data == "photographer" {
-                    s.target_persona = 1.0f32
-                    s.pulse_x = 0.72f32
+                if b.data == "classic" {
+                    s.target_persona = -1.0f32
+                    s.pulse_x = 0.25f32
                     s.pulse_y = 0.5f32
-                    s.pulse_e = 0.85f32
+                    s.pulse_e = 0.9f32
+                    particle_trigger_persona(mut s.particles, 1u8)
+                } else if b.data == "photographer" {
+                    s.target_persona = 1.0f32
+                    s.pulse_x = 0.75f32
+                    s.pulse_y = 0.5f32
+                    s.pulse_e = 0.9f32
+                    particle_trigger_persona(mut s.particles, 2u8)
                 } else {
                     s.target_persona = 0.0f32
-                    s.pulse_x = 0.28f32
+                    s.pulse_x = 0.5f32
                     s.pulse_y = 0.5f32
-                    s.pulse_e = 0.85f32
+                    s.pulse_e = 0.75f32
+                    particle_trigger_persona(mut s.particles, 0u8)
                 }
             }
         }
